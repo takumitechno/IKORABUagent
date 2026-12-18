@@ -2,9 +2,9 @@
  "id": "F999_example (ファイル名と同じ。英数字と_)",
  "topic": "冒頭のラベル（例：未経験転職｜○○の見方）",
  "voice": {
-  "engine": "kokoro（無料）| fish（Fish Audio、有料クレジット）| none（文字だけ）",
-  "voice": "jm_kumo（男性）| jf_alpha（女性）",
-  "speed": 1.35
+  "engine": "voicevox（無料・既定。概要欄に「VOICEVOX:キャラ名」が必要）| kokoro（無料）| fish（Fish Audio、有料クレジット）| none（文字だけ）",
+  "voice": "voicevox は 11（玄野武宏・男性）| 14（冥鳴ひまり・女性）。kokoro は jm_kumo（男性）| jf_alpha（女性）",
+  "speed": "voicevox は 1.4、kokoro は 1.35"
  },
  "bgm": "drive | bright | calm | tense",
  "scenes": [

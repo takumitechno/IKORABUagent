@@ -1,7 +1,7 @@
 """量産用の動画工場: 1本 = specs/<id>.json 1つ。台本の行と、シーンごとの図の型を書けば MP4 になる。
 
 The video look, sound effects and BGM are the NEXT shorts' (../../next-shorts/src/nx.py). What the factory adds:
-narration is synthesised line by line (free Kokoro voice by default), so every subtitle, card and sound lands on
+narration is synthesised line by line (free VOICEVOX voice by default, Kokoro as an option), so every subtitle, card and sound lands on
 a known time with no manual alignment; scenes are built from a small set of layout types instead of a hand-written
 script per video; and a QA pass checks each MP4. Everything runs on this machine with free, self-made audio.
 
@@ -74,11 +74,12 @@ def load_spec(path):
 
 def synth_lines(spec):
     """Waveforms (48 kHz) for every line, or None for a text-only video."""
-    v = spec.get("voice", {"engine": "kokoro"})
-    if v.get("engine", "kokoro") == "none":
+    v = spec.get("voice", DEFAULT_VOICE)
+    if v.get("engine", "voicevox") == "none":
         return None
-    engine = os.environ["TTS_BACKEND"] = v.get("engine", "kokoro")
+    engine = os.environ["TTS_BACKEND"] = v.get("engine", "voicevox")
     if engine == "voicevox":
+        v = {**DEFAULT_VOICE, **v}
         if int(v.get("voice", -1)) not in VOICEVOX_CREDIT:
             sys.exit(f"VOICEVOX style {v.get('voice')} is not in VOICEVOX_CREDIT (check its terms first)")
         os.environ.setdefault("VOICEVOX_DIR", VOICEVOX_DIR)
@@ -103,11 +104,14 @@ VOICEVOX_CREDIT = {11: "玄野武宏", 21: "剣崎雌雄", 14: "冥鳴ひまり"
                    107: "東北ずん子", 108: "東北きりたん", 109: "東北イタコ"}
 
 
+DEFAULT_VOICE = {"engine": "voicevox", "voice": 11, "speed": 1.4}   # used when a spec has no "voice"
+
+
 def credit_line(spec):
     """The credit text the voice's terms require in the post description (None when no credit is needed)."""
-    v = spec.get("voice", {"engine": "kokoro"})
-    if v.get("engine") == "voicevox":
-        return f"VOICEVOX:{VOICEVOX_CREDIT[int(v['voice'])]}"
+    v = spec.get("voice", DEFAULT_VOICE)
+    if v.get("engine", "voicevox") == "voicevox":
+        return f"VOICEVOX:{VOICEVOX_CREDIT[int(v.get('voice', DEFAULT_VOICE['voice']))]}"
     return None
 
 

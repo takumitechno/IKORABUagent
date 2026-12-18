@@ -32,7 +32,7 @@ python3 factory.py types                       # シーンの型・背景・BGM 
 {
  "id": "F003_example",
  "topic": "未経験転職｜○○の見方",
- "voice": {"engine": "kokoro", "voice": "jm_kumo", "speed": 1.35},
+ "voice": {"engine": "voicevox", "voice": 11, "speed": 1.4},
  "bgm": "drive",
  "scenes": [
   {"type": "hook", "headline": "見出し\n{強調}", "big": "{大きな数字}", "lines": ["ナレーション1行目"]},
@@ -49,6 +49,8 @@ python3 factory.py types                       # シーンの型・背景・BGM 
 - 金額などの図には `tag`（「例」「説明用の例」）を付けられます。収入や転職成功を保証する表現は書かない（`docs/HQ_DECISIONS.md` 37行目）
 
 ## 声の選び方
+
+**既定は VOICEVOX です**（2026-12-18 にユーザーが決定）。男性は `11`（玄野武宏）、女性は `14`（冥鳴ひまり）、速さ 1.4。台本に `voice` を書かなければ玄野武宏になります。投稿の概要欄に「VOICEVOX:キャラ名」を必ず入れます。Kokoro は予備として残しています。
 
 | engine | 費用 | 品質 | 準備 |
 |---|---|---|---|
