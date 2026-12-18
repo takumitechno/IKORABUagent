@@ -21,7 +21,8 @@ import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-os.environ.setdefault("MC_PROJECT", ROOT)
+# narration/, timing/ and out/ go to MC_PROJECT (default: this folder) so a series can live in its own folder
+PROJ = os.path.abspath(os.environ.setdefault("MC_PROJECT", ROOT))
 sys.path.insert(0, os.path.join(os.path.dirname(ROOT), "next-shorts", "src"))
 
 import numpy as np  # noqa: E402
@@ -34,6 +35,19 @@ from mc import GREY, INK, TEAL, W, YELLOW, label  # noqa: E402
 from nx import RED, at, paste_mid  # noqa: E402
 
 edu, edu3 = nx.edu, nx.edu3
+# more stills from ../IMAGES.md (masks blur stray text; the crop keeps the face in view)
+edu.IMG.update({
+    "p6_train": ("makecareer/img/v4_train_window_evening.jpg", [(0.70, 0.0, 1.0, 0.16)]),
+    "p6_home": ("makecareer/img/v4_home_evening_notebook.jpg", [(0.0, 0.18, 0.36, 0.46)]),
+    "p8_book": ("makecareer/img/v5_home_reference_book.jpg", [(0.0, 0.42, 0.42, 0.68), (0.0, 0.0, 0.5, 0.3)]),
+    "a_train": ("recruit-shorts/sales-to-jimu/img/a1_train.jpg", [(0.0, 0.0, 1.0, 0.22)]),
+    "a_home": ("recruit-shorts/sales-to-jimu/img/a5_home.jpg", [(0.0, 0.66, 0.42, 0.8), (0.0, 0.1, 0.5, 0.55)]),
+    "a_sunset": ("recruit-shorts/sales-to-jimu/img/a8_sunset.jpg", [(0.0, 0.1, 0.25, 0.6)]),
+    "b_street": ("recruit-shorts/sales-to-jimu/img/b2_street.jpg", [(0.7, 0.0, 1.0, 0.35)]),
+})
+edu3.FACE.update({"p6_train": (0, 0.27, 1, 0.48), "p6_home": (0, 0.25, 1, 0.46), "p8_book": (0, 0.26, 1, 0.47),
+                  "a_train": (0, 0.30, 1, 0.51), "a_home": (0, 0.38, 1, 0.59), "a_sunset": (0, 0.40, 1, 0.61),
+                  "b_street": (0, 0.30, 1, 0.51), "p7_teach": (0, 0.30, 1, 0.51)})
 SR = 48000
 LEAD = 0.35          # first word
 LINE_GAP = 0.2       # pause between lines inside a scene
@@ -91,9 +105,99 @@ def synth_lines(spec):
     import tts
     speed = float(v.get("speed", 1.1))
     out = []
-    for sc in spec["scenes"]:
-        out.append([tts.synth(ln.get("say", ln["text"]).replace("\n", ""), speed) for ln in sc["lines"]])
+    SPLITS.clear()
+    for k, sc in enumerate(spec["scenes"]):
+        row = []
+        for j, ln in enumerate(sc["lines"]):
+            say = ln.get("say", ln["text"]).replace("\n", "")
+            if engine == "voicevox":
+                x, cuts = vv_line(spec["id"], k, j, say, int(v["voice"]), speed, v)
+            else:
+                x = tts.synth(say.replace("|", ""), speed)
+                parts = [len(p) for p in say.split("|")]
+                cuts = [sum(parts[:i + 1]) / sum(parts) * len(x) / SR for i in range(len(parts) - 1)]
+            SPLITS[(k, j)] = cuts
+            row.append(x)
+        out.append(row)
     return out
+
+
+SPLITS = {}   # (scene, line) -> times (s, in the trimmed line audio) where the next subtitle piece starts
+PUNCT = "、。？！?!，,"
+
+
+def vv_line(name, k, j, say, style, speed, v):
+    """One sentence with VOICEVOX CORE: keeps the engine's own WAV (narration/<id>_raw/) and the AudioQuery, and
+    finds where each '|' falls in the audio from the pause after that punctuation mark (subtitle switch points)."""
+    import hashlib
+    import tts
+    tts._voicevox  # noqa: B018  (loads the module's synthesizer lazily below)
+    text = say.replace("|", "")
+    key = hashlib.sha1(f"vv|{style}|{speed}|{v.get('intonation', 1.0)}|{v.get('pause', 1.0)}|{text}".encode()).hexdigest()[:16]
+    cache = os.path.join(PROJ, "narration", "vv_cache")
+    os.makedirs(cache, exist_ok=True)
+    wav_p, q_p = os.path.join(cache, key + ".wav"), os.path.join(cache, key + ".json")
+    if not os.path.exists(wav_p):
+        if tts._vv is None:
+            tts._voicevox("あ", 1.0)
+        q = tts._vv.create_audio_query(text, style)
+        q.speed_scale = speed
+        q.intonation_scale = float(v.get("intonation", 1.0))
+        if hasattr(q, "pause_length_scale"):
+            q.pause_length_scale = float(v.get("pause", 1.0))
+        q.pre_phoneme_length, q.post_phoneme_length = 0.05, 0.08
+        open(wav_p, "wb").write(tts._vv.synthesis(q, style))
+        import dataclasses
+        json.dump(json.loads(json.dumps(dataclasses.asdict(q), default=str)), open(q_p, "w"), ensure_ascii=False)
+    raw = open(wav_p, "rb").read()
+    q = json.load(open(q_p))
+    raw_dir = os.path.join(PROJ, "narration", f"{name}_raw")
+    os.makedirs(raw_dir, exist_ok=True)
+    open(os.path.join(raw_dir, f"s{k + 1}_l{j}.wav"), "wb").write(raw)
+    x, sr = tts._read_wav_bytes(raw)
+    raw_dur = len(x) / sr
+    x = tts._to_48k(x, sr)
+    thr = 0.01 * np.max(np.abs(x))
+    nz = np.where(np.abs(x) > thr)[0]
+    a = max(0, nz[0] - 480) if len(nz) else 0
+    x = x[a: (nz[-1] + 2400) if len(nz) else len(x)]
+    # query time line: pre, moras (+ pause after punctuation), post; scaled to the real length of the WAV
+    t, pauses = q["pre_phoneme_length"], []
+    for ap in q["accent_phrases"]:
+        for m in ap["moras"]:
+            t += (m.get("consonant_length") or 0) + m["vowel_length"]
+        if ap.get("pause_mora"):
+            pl = ap["pause_mora"]["vowel_length"]
+            pauses.append(t + pl / 2)
+            t += pl
+    t += q["post_phoneme_length"]
+    scale = raw_dur / t
+    segs = say.split("|")
+    cuts = []
+    if len(segs) > 1:
+        # every accent-phrase boundary with its time and mora count; a '|' goes to the boundary whose mora count
+        # matches the reading of the text before it (counted by the same Open JTalk front end)
+        bounds, t, n = [], q["pre_phoneme_length"], 0
+        for ap in q["accent_phrases"]:
+            for m in ap["moras"]:
+                t += (m.get("consonant_length") or 0) + m["vowel_length"]
+                n += 1
+            if ap.get("pause_mora"):
+                pl = ap["pause_mora"]["vowel_length"]
+                bounds.append((n, t + pl / 2))
+                t += pl
+            else:
+                bounds.append((n, t))
+        if tts._vv is None:
+            tts._voicevox("あ", 1.0)
+        for i in range(len(segs) - 1):
+            prefix = "".join(segs[:i + 1]).rstrip("、。，, ")
+            want = sum(len(ap.moras) for ap in tts._vv.create_audio_query(prefix, style).accent_phrases)
+            nb, tb = min(bounds[:-1], key=lambda b: abs(b[0] - want))
+            if nb != want:
+                print(f"  ! {name} s{k + 1}_l{j}: split {i + 1} lands {nb - want:+d} mora(s) off a phrase boundary")
+            cuts.append(tb * scale - a / SR)
+    return x, cuts
 
 
 VOICEVOX_DIR = os.path.join(os.path.dirname(ROOT), "recruit-shorts", "sales-to-jimu", "voicevox")
@@ -124,7 +228,7 @@ def build_timing(spec, waves):
             t += SCENE_GAP
         starts.append(t)
         for j, ln in enumerate(sc["lines"]):
-            d = (len(waves[k][j]) / SR) if waves else max(1.4, len(ln["text"].replace("\n", "")) / READ_CPS)
+            d = (len(waves[k][j]) / SR) if waves else max(1.4, len(ln["text"].replace("\n", "").replace("|", "")) / READ_CPS)
             cues.append((k, j, t, d, ln["text"]))
             durs.append(d)
             t += d + LINE_GAP
@@ -138,8 +242,16 @@ def build_timing(spec, waves):
         end = (nxt[2] - 0.08) if nxt and nxt[0] == k else min(a + d + 0.35, scenes[k]["end"] - 0.05)
         if not nxt:
             end = total - 0.15
-        subs.append({"id": f"{sid_of(k)}_l{j}", "start": round(max(0.0, a - 0.06), 2), "end": round(end, 2),
-                     "text": text})
+        pieces = text.split("|")
+        cuts = SPLITS.get((k, j)) or []
+        if len(cuts) != len(pieces) - 1:
+            L = [len(p) for p in pieces]
+            cuts = [sum(L[:i + 1]) / sum(L) * d for i in range(len(L) - 1)]
+        bounds = [max(0.0, a - 0.06)] + [a + c for c in cuts] + [end]
+        for i, piece in enumerate(pieces):
+            subs.append({"id": f"{sid_of(k)}_l{j}" + (f"_{i}" if len(pieces) > 1 else ""),
+                         "start": round(bounds[i], 2), "end": round(bounds[i + 1] - (0.04 if i < len(pieces) - 1 else 0), 2),
+                         "text": piece.strip()})
         marks[f"{sid_of(k)}_L{j}"] = round(a, 2)
         marks[f"{sid_of(k)}_E{j}"] = round(a + d, 2)
     telops = []
@@ -152,7 +264,7 @@ def build_timing(spec, waves):
         text = sc.get("headline") if sc["type"] == "hook" else sc.get("telop")
         if not text:
             continue
-        hide = sc_ids if (sc.get("hide_subs") or sc["type"] == "cta") else sc_ids[:1] if sc["type"] == "hook" else []
+        hide = sc_ids if (sc.get("hide_subs") or (sc["type"] == "cta" and sc.get("kind") != "line")) else sc_ids[:1] if sc["type"] == "hook" else []
         telops.append({"id": f"{sid}_t", "start": a, "end": round(scenes[k]["end"] - 0.1, 2), "text": text,
                        **({"covers": hide} if hide else {})})
     data = {"video": f"{spec['id']}.mp4", "status": "factory build (台本の行ごとに音声合成、時刻は自動)",
@@ -163,8 +275,8 @@ def build_timing(spec, waves):
         for (k, j, a, d, _), x in zip(cues, [x for ws in waves for x in ws]):
             i = int(a * SR)
             voice[i:i + len(x)] += x[: len(voice) - i]
-        os.makedirs(os.path.join(ROOT, "narration"), exist_ok=True)
-        vpath = os.path.join(ROOT, "narration", f"{spec['id']}_voice.wav")
+        os.makedirs(os.path.join(PROJ, "narration"), exist_ok=True)
+        vpath = os.path.join(PROJ, "narration", f"{spec['id']}_voice.wav")
         pcm = (np.clip(voice / (np.max(np.abs(voice)) + 1e-9) * 0.9, -1, 1) * 32767).astype(np.int16)
         with wave.open(vpath, "wb") as w:
             w.setnchannels(1)
@@ -172,8 +284,8 @@ def build_timing(spec, waves):
             w.setframerate(SR)
             w.writeframes(pcm.tobytes())
         data["audio"] = {"file": f"../narration/{spec['id']}_voice.wav", "cut": 0.0, "at": 0.0}
-    os.makedirs(os.path.join(ROOT, "timing"), exist_ok=True)
-    with open(os.path.join(ROOT, "timing", f"{spec['id']}.json"), "w", encoding="utf-8") as f:
+    os.makedirs(os.path.join(PROJ, "timing"), exist_ok=True)
+    with open(os.path.join(PROJ, "timing", f"{spec['id']}.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     return mc.Timing(spec["id"])
 
@@ -195,12 +307,29 @@ def tel(tm, sid, size=None):
     return [nx.telop(tm, sid, tid, size or (84 if lines <= 2 else 72), cy=mc.TOP_CY + (20 if lines > 2 else 0))]
 
 
+def hook_size(text, top=108, width=860):
+    n = max(len(ln.replace("{", "").replace("}", "")) for ln in text.split("\n"))
+    return int(min(top, width / max(1, n)))
+
+
 def lay_hook(tm, sid, sc, spec):
-    ov = [nx.Flash(0.0), nx.topic(spec.get("topic", "未経験転職"))] + tel(tm, sid)
+    if sc.get("center"):   # the question itself, large in the middle of the first frame
+        ov = [nx.Flash(0.0), nx.topic(spec.get("topic", "未経験転職"), cy=sc.get("topic_y", 560)),
+              at(W / 2, sc.get("y", 800), mc.emph(sc["headline"], sc.get("size") or hook_size(sc["headline"])), 0.0,
+                 anim="punch", dur_in=0.28)]
+    else:
+        ov = [nx.Flash(0.0), nx.topic(spec.get("topic", "未経験転職"))] + tel(tm, sid)
     se = []
     if sc.get("big"):
         t = line_t(tm, sid, sc, sc.get("big_at"), 0) + 0.15
         ov.append(at(W / 2, 780, mc.emph(sc["big"], 130), t, anim="punch", dur_in=0.25))
+        se.append((t, "hit", 1.0))
+    if sc.get("card"):   # e.g. a sample job-ad phrase in a speech bubble
+        c = sc["card"]
+        t = c.get("t", 0.05)
+        head = mc.pill(c.get("head", "例"), 30, bg=(232, 236, 242), fg=GREY, weight=700, padx=18, pady=8)
+        ov.append(at(W / 2, c.get("y", 820), edu3.bubble(c["text"].split("\n"), w=c.get("w", 760), size=c.get("size", 64),
+                                                          head=head), t, anim="punch", dur_in=0.25))
         se.append((t, "hit", 1.0))
     if sc.get("sub"):
         t = line_t(tm, sid, sc, sc.get("sub_at"), 1)
@@ -303,15 +432,19 @@ def lay_cards(tm, sid, sc, spec):
     if sc.get("top"):
         ov.append(at(W / 2, 680, edu.money_card(sc["top"].get("label", ""), sc["top"].get("value", ""), w=820, h=300),
                      0.1))
+    cw, xs = (380, (275, 805)) if sc.get("vs") else (420, (300, 780))
     for k, c in enumerate(sc["cards"][:4]):
         t = line_t(tm, sid, sc, c.get("at"), min(k, len(sc["lines"]) - 1))
-        img, pad = nx.card(420, 150, r=28)
-        paste_mid(img, label(c["title"], 50, 900, INK), pad + 210, pad + 56)
+        img, pad = nx.card(cw, 150, r=28)
+        paste_mid(img, label(c["title"], 50 if len(c["title"]) <= 7 else 44, 900, INK), pad + cw / 2, pad + 56)
         if c.get("sub"):
-            paste_mid(img, label(c["sub"], 34, 700, TEAL), pad + 210, pad + 112)
+            paste_mid(img, label(c["sub"], 34, 700, TEAL), pad + cw / 2, pad + 112)
         y0 = 1000 if sc.get("top") else 760
-        ov.append(at(300 if k % 2 == 0 else 780, y0 + (k // 2) * 170, img, t, anim="pop"))
+        ov.append(at(xs[k % 2], y0 + (k // 2) * 170, img, t, anim="pop"))
         se.append((t, "pop" if k % 2 == 0 else "pop_hi", 0.8))
+        if k == 1 and sc.get("vs"):
+            ov.append(at(W / 2, y0, label(sc["vs"], 72, 900, YELLOW), t + 0.15, anim="punch"))
+            se.append((t + 0.15, "accent", 0.9))
     return ov, se
 
 
@@ -319,10 +452,11 @@ def lay_quote(tm, sid, sc, spec):
     t = line_t(tm, sid, sc, sc.get("at"), 0)
     head = mc.pill(sc.get("head", ""), 30, bg=(232, 236, 242), fg=GREY, weight=700, padx=18, pady=8) if sc.get("head") else None
     q = edu3.bubble(sc["quote"], w=820, size=56, head=head)
-    ov, se = tel(tm, sid) + [at(W / 2, 900, q, t - 0.1, anim="pop")], [(t - 0.1, "click", 0.9)]
+    cy = 880 if sc.get("stamp") else 900
+    ov, se = tel(tm, sid) + [at(W / 2, cy, q, t - 0.1, anim="pop")], [(t - 0.1, "click", 0.9)]
     if sc.get("stamp"):
         ts = line_t(tm, sid, sc, sc.get("stamp_at"), len(sc["lines"]) - 1)
-        ov += [at(W / 2, 1100, nx.stamp(sc["stamp"], size=52), ts, anim="punch", dur_in=0.25)]
+        ov += [at(W / 2 + 120, cy + q.height / 2 + 30, nx.stamp(sc["stamp"], size=48), ts, anim="punch", dur_in=0.25)]
         se.append((ts, "accent", 1.0))
     return ov, se
 
@@ -335,12 +469,152 @@ def lay_big(tm, sid, sc, spec):
 
 def lay_cta(tm, sid, sc, spec):
     t = 0.25
-    img = nx.cta_save(300) if sc.get("kind", "save") == "save" else nx.cta_link()
-    return tel(tm, sid) + [at(W / 2, 880, img, t, anim="punch", dur_in=0.3)], [(t, "cta", 1.0)]
+    kind = sc.get("kind", "save")
+    img = nx.cta_save(300) if kind == "save" else cta_line() if kind == "line" else nx.cta_link()
+    return tel(tm, sid) + [at(W / 2, 860, img, t, anim="punch", dur_in=0.3)], [(t, "cta", 1.0)]
+
+
+def node_card(text, w=300, h=190, size=40, color=TEAL, sub=None):
+    img, pad = nx.card(w, h, r=28, edge=color)
+    body = edu3.multiline(text.split("\n"), size, align="center", gap=1.3)
+    y = pad + h / 2 - (18 if sub else 0)
+    paste_mid(img, body, pad + w / 2, y)
+    if sub:
+        paste_mid(img, label(sub, 28, 700, GREY), pad + w / 2, pad + h - 30)
+    return img
+
+
+def lay_flow(tm, sid, sc, spec):
+    """Rows of 2-3 boxes joined by arrows (who → whom, step → step); each row at its line.
+    rows: [{"nodes": ["a", "b"], "arrows": ["label"], "at": j, "head": "row title", "colors": [...]}]"""
+    ov, se = tel(tm, sid), []
+    rows = sc["rows"]
+    y0 = sc.get("y", 700 if len(rows) == 1 else 640)
+    gap = 300 if len(rows) == 2 else 250
+    for r, row in enumerate(rows):
+        nodes = row["nodes"]
+        n = len(nodes)
+        w = {2: 340, 3: 270}.get(n, 300)
+        xs = {2: [270, 810], 3: [190, 540, 890]}.get(n, [540])
+        y = y0 + r * gap + (40 if row.get("head") else 0)
+        t = line_t(tm, sid, sc, row.get("at"), min(r, len(sc["lines"]) - 1))
+        if row.get("head"):
+            ov.append(at(W / 2, y - 140, mc.pill(row["head"], 34, bg=(255, 255, 255), fg=INK, padx=22, pady=8), t - 0.1,
+                         anim="fade"))
+        cols = row.get("colors", [])
+        for i, (txt, x) in enumerate(zip(nodes, xs)):
+            col = COLORS.get(cols[i] if i < len(cols) else "teal", TEAL)
+            ti = t + (0.35 * i if row.get("stagger", True) else 0)
+            ov.append(at(x, y, node_card(txt, w=w, color=col, size=row.get("size", 46 if n <= 2 else 40)), ti,
+                         anim="pop"))
+            se.append((ti, "pop" if i % 2 == 0 else "pop_hi", 0.75))
+            if i:
+                xa = (xs[i - 1] + x) / 2
+                ov.append(at(xa, y, mc.arrow(54, 46), ti - 0.12, anim="left"))
+                labs = row.get("arrows", [])
+                if i - 1 < len(labs) and labs[i - 1]:
+                    ov.append(at(xa, y - (62 if row.get("head") else 130), mc.pill(labs[i - 1], 30, bg=YELLOW, fg=INK,
+                                                                                 padx=16, pady=7), ti,
+                                 anim="pop"))
+    if sc.get("note"):
+        t = line_t(tm, sid, sc, sc.get("note_at"), len(sc["lines"]) - 1) + 0.2
+        ov.append(at(W / 2, sc.get("note_y", 1120), mc.emph(sc["note"], 58), t, anim="pop"))
+        se.append((t, "accent", 0.9))
+    if sc.get("tag"):
+        ov.append(at(W / 2, 480, nx.ex_tag(sc["tag"]), 0.1, anim="fade"))
+    return ov, se
+
+
+def lay_calc(tm, sid, sc, spec):
+    """A worked calculation, one row at a time; the last row is the answer (yellow).
+    rows: [{"text": "片道 {+30分}", "at": j}, ...]"""
+    rows = sc["rows"]
+    ov, se = tel(tm, sid), []
+    if sc.get("tag"):
+        ov.append(at(W / 2, 560, nx.ex_tag(sc["tag"]), 0.1, anim="fade"))
+    y0, step = 680, 130
+    for i, r in enumerate(rows):
+        t = line_t(tm, sid, sc, r.get("at"), 0) + r.get("delay", 0)
+        last = i == len(rows) - 1
+        img, pad = nx.card(820, 110, r=26, edge=YELLOW if last else None,
+                           fill=(255, 246, 200, 250) if last else (255, 255, 255, 246))
+        paste_mid(img, nx.text_img(r["text"], 58 if last else 52), pad + 410, pad + 55)
+        ov.append(at(W / 2, y0 + step * i, img, t, anim="punch" if last else "left", dur_in=0.25))
+        se.append((t, "hit" if last else "click", 0.9 if last else 0.75))
+    return ov, se
+
+
+def lay_memo(tm, sid, sc, spec):
+    """A phone memo: lines are typed in at their narration lines (no real app, no personal data)."""
+    ov, se = tel(tm, sid), []
+    ph, box = mc.phone_frame(w=640, h=720, r=60)
+    d = ImageDraw.Draw(ph)
+    x0, y0, x1, _ = box
+    d.rectangle((x0, y0, x1, y0 + 90), fill=(245, 246, 248))
+    paste_mid(ph, label(sc.get("title", "メモ"), 38, 900, INK), (x0 + x1) / 2, y0 + 48)
+    ov.append(at(W / 2, 860, ph, 0.05, anim="up"))
+    top = 860 - ph.height / 2 + y0 + 140
+    for i, it in enumerate(sc["items"]):
+        t = line_t(tm, sid, sc, it.get("at"), 0) + it.get("delay", 0)
+        txt = edu3.multiline(it["text"].split("\n"), 48, gap=1.3)
+        dot = mc.pill(it.get("tag", "・"), 30, bg=TEAL, padx=14, pady=7)
+        row = Image.new("RGBA", (580, max(txt.height, dot.height) + 10), (0, 0, 0, 0))
+        row.alpha_composite(dot, (0, 4))
+        row.alpha_composite(txt, (dot.width + 16, 0))
+        ov.append(at(W / 2, top + 175 * i + row.height / 2, row, t, anim="left", dur_in=0.3))
+        se.append((t, "click", 0.8))
+    return ov, se
+
+
+def lay_build(tm, sid, sc, spec):
+    """One card (例: 回答・志望動機) whose sentence is assembled piece by piece; pieces: [{"text", "at", "tag"}]."""
+    ov, se = tel(tm, sid), []
+    pieces = sc["pieces"]
+    rows = [edu3.multiline(p["text"].split("\n"), sc.get("size", 46), gap=1.32) for p in pieces]
+    lh = [r.height + 34 for r in rows]
+    w, h = 900, sum(lh) + 120
+    card_img, pad = nx.card(w, h, r=30)
+    head = mc.pill(sc.get("head", "例"), 30, bg=(232, 236, 242), fg=GREY, weight=700, padx=18, pady=8)
+    card_img.alpha_composite(head, (pad + 36, pad + 26))
+    cy = sc.get("y", 860)
+    ov.append(at(W / 2, cy, card_img, 0.05, anim="up"))
+    top = cy - card_img.height / 2 + pad + 100
+    y = top
+    for p, r, hgt in zip(pieces, rows, lh):
+        t = line_t(tm, sid, sc, p.get("at"), 0) + p.get("delay", 0)
+        tag = mc.pill(p["tag"], 26, bg=COLORS.get(p.get("color", "teal"), TEAL), padx=12, pady=6) if p.get("tag") else None
+        row = Image.new("RGBA", (w - 80, hgt), (0, 0, 0, 0))
+        x = 0
+        if tag:
+            row.alpha_composite(tag, (0, 6))
+            x = tag.width + 14
+        row.alpha_composite(r, (x, 0))
+        ov.append(at(W / 2, y + hgt / 2, row, t, anim="fade", dur_in=0.3))
+        se.append((t, "pop_hi", 0.7))
+        y += hgt
+    if sc.get("stamp"):
+        ts = line_t(tm, sid, sc, sc.get("stamp_at"), len(sc["lines"]) - 1)
+        ov.append(at(W / 2 + 200, cy + card_img.height / 2 - 30, nx.stamp(sc["stamp"], size=44), ts, anim="punch",
+                     dur_in=0.25))
+        se.append((ts, "accent", 0.9))
+    return ov, se
+
+
+def cta_line(w=900, h=300):
+    """Closing card: MakeCareer free consultation via the LINE on the profile (no logo, no button, no URL)."""
+    img, pad = nx.card(w, h, edge=YELLOW)
+    ic = Image.new("RGBA", (170, 170), (0, 0, 0, 0))
+    ImageDraw.Draw(ic).ellipse((0, 0, 169, 169), fill=TEAL)
+    paste_mid(ic, mc.chat_icon(110, (255, 255, 255)), 85, 88)
+    img.alpha_composite(ic, (pad + 40, pad + (h - 170) // 2))
+    body = edu3.multiline(["MakeCareerの", "無料相談のご案内", "プロフィールの{LINE}へ"], 52, gap=1.34)
+    img.alpha_composite(body, (pad + 40 + 170 + 36, pad + (h - body.height) // 2))
+    return img
 
 
 LAYOUTS = {"hook": lay_hook, "compare": lay_compare, "breakdown": lay_breakdown, "checklist": lay_checklist,
-           "steps": lay_steps, "cards": lay_cards, "quote": lay_quote, "big": lay_big, "cta": lay_cta}
+           "steps": lay_steps, "cards": lay_cards, "quote": lay_quote, "big": lay_big, "cta": lay_cta,
+           "flow": lay_flow, "calc": lay_calc, "memo": lay_memo, "build": lay_build}
 
 
 def backgrounds(tm, sid, sc, k):
@@ -412,7 +686,7 @@ def hear(name, flag_below=0.55):
     tm = mc.Timing(name)
     if "audio" not in tm.data:
         return True
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", os.path.join(ROOT, "narration", f"{name}_voice.wav"),
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", os.path.join(PROJ, "narration", f"{name}_voice.wav"),
                           "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"], capture_output=True, check=True).stdout
     audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
     model = WhisperModel(model_dir, device="cpu", compute_type="int8")

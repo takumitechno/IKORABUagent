@@ -375,7 +375,7 @@ def render_video(scenes, audio_path, out_path, finisher=None, preview_times=(), 
            *(["-i", audio_path] if audio_path else []),
            "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", "6M", "-bufsize", "12M",
            "-pix_fmt", "yuv420p", "-profile:v", "high",
-           *(["-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest"]
+           *(["-af", os.environ.get("MC_LOUDNORM", "loudnorm=I=-14:TP=-1.5:LRA=11"), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest"]
              if audio_path else ["-an"]),
            "-movflags", "+faststart", out_path]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)

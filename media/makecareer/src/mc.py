@@ -105,15 +105,56 @@ def emph(text, size=80, **kw):
     return text_block(text, size=size, hl=YELLOW, max_w=880, **kw)
 
 
-def subtitle_lines(text, size=52, max_w=860):
+def phrase_wrap(text, size, max_w):
+    """Two lines broken at the phrase boundary (Open JTalk) that balances them best, when one line will not fit
+    at the smallest allowed size; otherwise the text as one line."""
+    min_size = int(os.environ.get("MC_SUB_MIN", 44))
+    f = font(min_size, 700)
+    if f.getlength(text) <= max_w - 64:
+        return [text]
+    try:
+        import pyopenjtalk
+        nodes = pyopenjtalk.run_frontend(text)
+    except Exception:
+        return [text]
+    pos, cuts = 0, []
+    for k, n in enumerate(nodes):
+        prev = nodes[k - 1] if k else None
+        opening = n["string"] in "「『（("
+        if k and ((n["pos"] == "動詞" and (prev["pos"] == "名詞" or prev["pos_group1"] == "接続助詞"
+                                           or (prev["string"] == "と" and n["string"][:1] in "いい言")))
+                  or prev["pos"] in ("形容詞", "連体詞")):
+            pos += len(n["string"])      # 成長|したい, と|いう, 止まって|いる: keep these together
+            continue
+        if k and (opening or (n["chain_flag"] != 1 and n["pos"] not in ("記号", "助詞", "助動詞"))) \
+                and not (prev and prev["string"] in "「『（(") and n["string"] not in "」』）)、。？！":
+            soft = prev["pos"] in ("助詞", "記号", "助動詞")   # right after a particle or punctuation reads best
+            cuts.append((pos, 1.25 if prev["string"] in ("の", "や") else 1.0 if soft else 1.15))
+        pos += len(n["string"])
+    if pos != len(text) or not cuts:
+        return [text]
+    f = font(size, 700)
+    best = min(cuts, key=lambda c: c[1] * max(f.getlength(text[:c[0]]), f.getlength(text[c[0]:])))[0]
+    return [text[:best], text[best:]]
+
+
+def sub_size():
+    """Full-subtitle font size: 52 (series default) unless MC_SUB_SIZE says otherwise."""
+    return int(os.environ.get("MC_SUB_SIZE", 52))
+
+
+def subtitle_lines(text, size=None, max_w=860):
     """(font size, lines) for a subtitle: explicit breaks first; a long line shrinks a little before it wraps."""
+    size = size or sub_size()
     parts = text.split("\n")
-    while size > 44 and max(font(size, 700).getlength(p) for p in parts) > max_w - 64:
+    if os.environ.get("MC_SUB_WRAP") == "phrase":
+        parts = [q for p in parts for q in phrase_wrap(p, size, max_w)]
+    while size > int(os.environ.get("MC_SUB_MIN", 44)) and max(font(size, 700).getlength(p) for p in parts) > max_w - 64:
         size -= 2
     return size, [ln for part in parts for ln in wrap_jp(part, font(size, 700), max_w - 64)]
 
 
-def subtitle_img(text, size=52, max_w=860):
+def subtitle_img(text, size=None, max_w=860):
     size, lines = subtitle_lines(text, size, max_w)
     f = font(size, 700)
     asc, desc = f.getmetrics()

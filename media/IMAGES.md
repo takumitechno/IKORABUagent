@@ -79,4 +79,6 @@ P1 は場面ごとに服装が変わります（紺スーツ／白ブラウス�
 NEXT01〜05（`next-shorts/`）は新しい画像を作らず、上の画像のうち16枚を背景に使い回しています。
 教育第三弾（`career-edu-3/`）は、新しく作った4枚（`e3_*`：ヘッドセットの女性、面接中の男性、家計を計算する女性、カレンダーを見る男性）と、既存の12枚を同じ形で使っています。
 
-未使用で残っているもの：営業→事務の a1〜a5・a8・b1・b2、`v4_home_evening_notebook`、`v4_train_window_evening`、`v5_home_reference_book`（MakeCareer では使用）。
+MakeCareer 転職ショート20本（`makecareer-20/`、2026-12-18）は新しい画像を作らず、既存の画像を背景に使っています。今回初めて使ったもの：`v4_train_window_evening`（通勤）、`v4_home_evening_notebook`、`v5_home_reference_book`、営業→事務の `a1_train`、`a5_home`、`a8_sunset`、`b2_street`（`factory/src/factory.py` に背景として登録）。
+
+未使用で残っているもの（2026-12-18 より前の記録）：営業→事務の a1〜a5・a8・b1・b2、`v4_home_evening_notebook`、`v4_train_window_evening`、`v5_home_reference_book`（MakeCareer では使用）。
