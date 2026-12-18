@@ -5,7 +5,7 @@
 #   bash build.sh preview specs/MC_02_*.json 0.5 3 8   # contact sheet after a build
 set -euo pipefail
 cd "$(dirname "$0")"
-export MC_PROJECT="$PWD" MC_SUB_SIZE=60 MC_SUB_MIN=56 MC_SUB_WRAP=phrase MC_LOUDNORM="loudnorm=I=-15:TP=-2:LRA=11"
+export MC_MOTION=1 MC_PROJECT="$PWD" MC_SUB_SIZE=60 MC_SUB_MIN=56 MC_SUB_WRAP=phrase MC_LOUDNORM="loudnorm=I=-15:TP=-2:LRA=11"
 F=../factory/src/factory.py
 if [ "${1:-}" = preview ]; then shift; p=$(realpath "$1"); shift; cd ../factory/src && exec python3 factory.py preview "$p" "$@"; fi
 if [ $# -eq 0 ]; then set -- specs/MC_*.json; fi

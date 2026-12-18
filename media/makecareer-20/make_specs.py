@@ -7,7 +7,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VOICE = {"engine": "voicevox", "voice": 11, "speed": 1.1}   # 玄野武宏 ノーマル (VOICEVOX CORE 0.17.1, VVM 4.vvm)
+VOICE = {"engine": "voicevox", "voice": 11, "speed": 1.1, "intonation": 1.15, "hook_intonation": 1.3}   # 玄野武宏 ノーマル (VOICEVOX CORE 0.17.1, VVM 4.vvm)
 
 
 def L(text, say=None):
@@ -367,9 +367,110 @@ V["20"] = dict(title="無料の転職相談、誰が払う？", short="無料相
     cta("{相談の案内}は", "相談の案内は、|プロフィールのLINEへ。", "p6_office")])
 
 
+# ---------------------------------------------------------------- hooks: a concrete object in every first frame
+# fx = entrance (slam / down / left / punch), mark = circle / marker on the key part, stamp = red stamp + shake
+D = "（説明用）"
+HOOKS = {
+    "01": dict(prop={"kind": "ad", "head": "求人の例", "text": "{昇給あり}", "size": 120, "w": 640}, fx="slam",
+               mark="circle", stamp="安心？"),
+    "02": dict(prop={"kind": "doc", "title": "応募メモ（例）", "rows": [["職種", "{初めて}"], ["給料", "{我慢？}"]], "hi": 1},
+               fx="down", mark="circle", stamp="未経験だから？", stamp_dx=120),
+    "03": dict(prop={"kind": "numbers", "items": [["月給", "+2万円"], ["通勤", "+30分"]]}, fx="slam", mark="circle",
+               stamp="通勤も？"),
+    "04": dict(prop={"kind": "ad", "head": "求人の例", "text": "未経験から\n{高収入}", "size": 110, "w": 700}, fx="left",
+               mark="marker", stamp="毎月？"),
+    "05": dict(prop={"kind": "qa", "q": "転職理由は？", "a": "{給料}です", "y": 900}, fx="down", mark="circle",
+               stamp="言っていい？", stamp_dx=-170),
+    "06": dict(prop={"kind": "code"}, fx="slam", mark=None, stamp="全員？"),
+    "07": dict(prop={"kind": "icon", "icon": "phone", "text": "電話の窓口"}, fx="punch", mark=None, stamp="平気？"),
+    "08": dict(prop={"kind": "icon", "icon": "bag", "text": "営業の仕事"}, fx="left", mark=None, stamp="全部 飛び込み？",
+               stamp_dx=190),
+    "09": dict(prop={"kind": "phone", "phone": "feed"}, fx="down", mark=None, stamp="毎日投稿？"),
+    "10": dict(prop={"kind": "ad", "head": "求人の例", "text": "{在宅OK}", "size": 120, "w": 640}, fx="slam",
+               mark="circle", stamp="初日から？"),
+    "11": dict(prop={"kind": "doc", "title": "面接の準備メモ", "rows": [["退職理由", "{人間関係}"]]}, fx="down",
+               mark="circle", stamp="どう言う？"),
+    "12": dict(prop={"kind": "ad", "head": "志望動機の例", "text": "{成長したい}です。", "size": 92, "w": 780}, fx="left",
+               mark="marker", stamp="だけ？"),
+    "13": dict(prop={"kind": "doc", "title": "職歴" + D, "rows": [["前職", "退職"], ["在籍期間", "{半年}"]], "hi": 1},
+               fx="slam", mark="circle", stamp="もう無理？"),
+    "14": dict(prop={"kind": "doc", "title": "職歴" + D, "rows": [["前職", "退職"], ["いま", "{数か月}"]], "hi": 1},
+               fx="down", mark="marker", stamp="どう話す？"),
+    "15": dict(prop={"kind": "phone", "phone": "notice", "app": "メール", "title": "選考結果のお知らせ",
+                     "body": "今回は見送りと…" + D}, fx="down", mark="circle", stamp="自分がダメ？", stamp_dx=120),
+    "16": dict(prop={"kind": "phone", "phone": "saved"}, fx="left", mark="circle", stamp="応募できない", stamp_dx=150),
+    "17": dict(prop={"kind": "icon", "icon": "book", "text": "資格講座"}, fx="punch", mark=None, stamp="必要？"),
+    "18": dict(prop={"kind": "ad", "head": "口コミの例" + D, "text": "評価 {★}☆☆☆☆", "size": 88, "w": 760}, fx="slam",
+               mark="circle", stamp="やめる？"),
+    "19": dict(prop={"kind": "phone", "phone": "notice", "app": "メール", "title": "内定のご連絡", "body": D},
+               fx="down", mark="circle", stamp="即答しない", stamp_dx=120),
+    "20": dict(prop={"kind": "doc", "title": "請求書？" + D, "rows": [["相談料", "{¥？}"]]}, fx="slam", mark="circle",
+               stamp="あとで請求？", stamp_dx=120),
+}
+
+# ---------------------------------------------------------------- cuts: a second framing or a related photo in every scene
+COMPANION = {
+    "p3_phone": "p3_desk", "p3_desk": "p3_phone", "p3_bakery": "p3_phone",
+    "p4_desk": "p4_meeting", "p4_meeting": "p4_explain", "p4_explain": "p4_desk",
+    "p5_home": "p5_street", "p5_serve": "p5_teach", "p5_teach": "p5_serve", "p5_street": "p5_home",
+    "p6_office": "p6_train", "p6_home": "p6_office", "p6_train": "p6_home",
+    "p7_suggest": "p7_teach", "p7_teach": "p7_suggest", "p8_book": "p8_book@0.66",
+    "p1_pc": "p1_support", "p1_support": "p1_pc",
+    "c_headset": "c_headset_hands", "c_headset_hands": "c_headset", "c_interview": "c_interview_back",
+    "c_interview_back": "c_interview", "c_budget": "c_budget_hands", "c_budget_hands": "c_budget",
+    "c_calendar": "c_calendar_phone", "c_calendar_phone": "c_calendar",
+    "a_train": "a_train@0.7", "a_home": "a_home@0.72", "a_sunset": "a_sunset@0.75", "b_street": "b_street@0.72",
+}
+
+
+def pieces(sc):
+    """(line index + fraction) where each subtitle piece after the first starts, by characters."""
+    out = []
+    for j, ln in enumerate(sc["lines"]):
+        text = ln["text"] if isinstance(ln, dict) else ln
+        parts = text.split("|")
+        n, acc = sum(len(x) for x in parts), 0
+        if j:
+            out.append(float(j))
+        for x in parts[:-1]:
+            acc += len(x)
+            out.append(j + acc / n)
+    return out
+
+
+def add_cuts(sc):
+    """Switch the background at the subtitle pieces: original → companion → original … (about every 2–3 s)."""
+    if sc["type"] == "hook" or not isinstance(sc.get("bg"), str):
+        return
+    a = sc["bg"]
+    b = COMPANION.get(a, a + "@0.7")
+    at = pieces(sc)
+    if not at:
+        return
+    bg = [[a, 0]]
+    for k, x in enumerate(at[:3]):
+        bg.append([b if k % 2 == 0 else a, round(x, 3)])
+    sc["bg"] = bg
+
+
+def finish(n, v):
+    h = HOOKS[n]
+    first = v["scenes"][0]
+    prop = dict(h["prop"])
+    hook = {"type": "hook", "headline": first["headline"], "bg": first["bg"], "fx": h["fx"], "stamp": h["stamp"],
+            "prop": prop, "lines": first["lines"]}
+    hook["mark"] = h.get("mark") or ""
+    if "stamp_dx" in h:
+        hook["stamp_dx"] = h["stamp_dx"]
+    v["scenes"][0] = hook
+    for sc in v["scenes"][1:]:
+        add_cuts(sc)
+
+
 def main():
     os.makedirs(os.path.join(HERE, "specs"), exist_ok=True)
     for n, v in V.items():
+        finish(n, v)
         sid = f"MC_{n}_{v['short']}"
         spec = {"id": sid, "title": v["title"], "format": v["format"], "topic": v["topic"], "voice": VOICE,
                 "bgm": v["bgm"], "scenes": v["scenes"]}

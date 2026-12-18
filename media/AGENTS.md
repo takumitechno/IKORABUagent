@@ -192,7 +192,7 @@ MakeCareer の道具（`mc.py`、`fit_audio.py`、`preview.py`、`check.py`）�
 - VOICEVOX は `factory/fetch_voicevox.sh` が公式の GitHub リリースから版を固定して取得する（CORE 0.17.1 の Python wheel、voicevox_onnxruntime 1.23.2、Open JTalk 辞書 1.11.1、音声モデル 0.17.1 の 1・4・12・21 番）。置き場所は `recruit-shorts/sales-to-jimu/voicevox/`（`.gitignore` 済み）。公式の downloader と同じ配置にしているが、downloader 自体は動かしていない
 - VOICEVOX の声は、投稿の概要欄に「VOICEVOX:キャラ名」の表記が必要。`build` の最後に表記の文が出る。使ってよい声は `factory.py` の `VOICEVOX_CREDIT` に載せたものだけ（青山龍星・もち子さん・Voidoll・No.7・ぞん子・ユーレイちゃんは、企業が関わる利用や商用利用に事前確認が要るので載せていない）
 - 使い方・台本の書き方・声の選び方は `factory/README.md`
-- MakeCareer 転職ショート20本（`makecareer-20/`）は工場で作った。`make_specs.py`（台本と場面）→ `bash build.sh`。声は VOICEVOX 玄野武宏、話速 1.1、字幕 60px・文節で改行、−15 LUFS。作り直し方・声の設定・形式の一覧は `makecareer-20/README.md`
+- MakeCareer 転職ショート20本（`makecareer-20/`）は工場で作った。`make_specs.py`（台本と場面）→ `bash build.sh`。声は VOICEVOX 玄野武宏、話速 1.1、抑揚 1.15（冒頭 1.3）、字幕 60px・文節で改行、−15 LUFS、`MC_MOTION=1`（冒頭の具体物、背景の切り替え、カメラの寄り、押し出しの場面転換）。作り直し方・声の設定・形式の一覧は `makecareer-20/README.md`
 
 ## 7. 営業→事務の動画（A〜D）
 

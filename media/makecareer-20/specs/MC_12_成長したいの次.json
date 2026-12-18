@@ -6,7 +6,9 @@
  "voice": {
   "engine": "voicevox",
   "voice": 11,
-  "speed": 1.1
+  "speed": 1.1,
+  "intonation": 1.15,
+  "hook_intonation": 1.3
  },
  "bgm": "bright",
  "scenes": [
@@ -14,20 +16,37 @@
    "type": "hook",
    "headline": "志望動機、\n{「成長したい」だけ？}",
    "bg": "p5_home",
-   "card": {
+   "fx": "left",
+   "stamp": "だけ？",
+   "prop": {
+    "kind": "ad",
     "head": "志望動機の例",
     "text": "{成長したい}です。",
-    "size": 72,
-    "w": 640
+    "size": 92,
+    "w": 780
    },
    "lines": [
     "志望動機、「成長したい」だけ？"
-   ]
+   ],
+   "mark": "marker"
   },
   {
    "type": "cards",
    "telop": "{未経験}でも言葉にできる",
-   "bg": "p8_book",
+   "bg": [
+    [
+     "p8_book",
+     0
+    ],
+    [
+     "p8_book@0.66",
+     0.25
+    ],
+    [
+     "p8_book",
+     0.778
+    ]
+   ],
    "cards": [
     {
      "title": "覚えたいこと",
@@ -46,7 +65,20 @@
    "type": "build",
    "telop": "{一文}ずつ足す",
    "head": "志望動機の例",
-   "bg": "p7_suggest",
+   "bg": [
+    [
+     "p7_suggest",
+     0
+    ],
+    [
+     "p7_teach",
+     1.0
+    ],
+    [
+     "p7_suggest",
+     1.565
+    ]
+   ],
    "pieces": [
     {
      "text": "接客で相手の{希望を聞いてきた}。",
@@ -72,7 +104,24 @@
   {
    "type": "flow",
    "telop": "{経験}と{応募先}を一本に",
-   "bg": "p4_desk",
+   "bg": [
+    [
+     "p4_desk",
+     0
+    ],
+    [
+     "p4_meeting",
+     0.65
+    ],
+    [
+     "p4_desk",
+     1.0
+    ],
+    [
+     "p4_meeting",
+     1.65
+    ]
+   ],
    "rows": [
     {
      "nodes": [
@@ -96,7 +145,16 @@
    "type": "cta",
    "kind": "line",
    "telop": "{応募準備}の相談は",
-   "bg": "p5_teach",
+   "bg": [
+    [
+     "p5_teach",
+     0
+    ],
+    [
+     "p5_serve",
+     0.391
+    ]
+   ],
    "lines": [
     "応募準備の相談は、|プロフィールのLINEから。"
    ]

@@ -47,6 +47,8 @@ python3 factory.py types                       # シーンの型・背景・BGM 
 - シーンの型：`hook`（冒頭。`center: true` で問いを画面中央に大きく、`card` で求人の一言などの吹き出し）、`compare`（2つを比べる）、`breakdown`（内訳の帯グラフ）、`checklist`、`steps`（手順）、`cards`（条件カード。`vs` で間に記号）、`quote`（吹き出し）、`big`（締めの一言）、`flow`（箱と矢印の流れ。`rows` で1〜2段）、`calc`（計算を1行ずつ）、`memo`（スマホのメモに1行ずつ）、`build`（回答や志望動機を一文ずつ組み立てる）、`cta`（`save`＝保存／`link`＝プロフィールのリンク／`line`＝MakeCareerの無料相談・プロフィールのLINE）
 - 字幕を1文の途中で分けるときは `|` を入れる（例：`"販売で、お客さまの希望を聞いて|商品を提案していた。"`）。VOICEVOX では、分ける時刻を AudioQuery のモーラの長さから求める（文字数の割り算ではない）
 - 別のフォルダに出力するシリーズは `MC_PROJECT=<フォルダ>` を付けて実行する（narration/、timing/、out/ がそこにできる）。字幕の大きさ・改行・音量の目標は環境変数 `MC_SUB_SIZE`、`MC_SUB_MIN`、`MC_SUB_WRAP=phrase`（文節で改行）、`MC_LOUDNORM` で変えられる（見本：`../makecareer-20/build.sh`）
+- `MC_MOTION=1` で動きを強める：背景のぼかしを弱め（`MC_BG_BLUR`、`MC_BG_DARK`）、寄り・引きを大きく、要素が出るたびにカメラが少し寄り、場面は押し出しやズームで切り替わる。冒頭は `prop`（`ad` 求人の一言／`doc` 書類／`phone` 通知・投稿・保存した求人／`numbers` 数字／`code` コード画面／`qa` 面接の問答／`icon` アイコン）、`fx`（入り方）、`mark`（circle／marker）、`stamp`（赤いスタンプと揺れ）で作る。背景のキーに `@0.7` を付けると同じ写真の別の構図
+- VOICEVOX の抑揚は `voice` の `intonation`（全体）と `hook_intonation`（冒頭の行）、行ごとの `intonation`
 - `bg`：背景の写真（`types` で一覧）。行ごとに切り替えるなら `[["p3_phone", 0], ["p5_home", 2]]`
 - 金額などの図には `tag`（「例」「説明用の例」）を付けられます。収入や転職成功を保証する表現は書かない（`docs/HQ_DECISIONS.md` 37行目）
 

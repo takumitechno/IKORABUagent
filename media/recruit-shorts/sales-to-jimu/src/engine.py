@@ -401,6 +401,22 @@ def render_video(scenes, audio_path, out_path, finisher=None, preview_times=(), 
                 fr = Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 255)), fr, p)
             elif s.trans == "flash":
                 fr = Image.blend(Image.new("RGBA", (W, H), (255, 255, 255, 255)), fr, p)
+            elif s.trans in ("push", "pushup"):   # the new scene pushes the old one out (left, or up)
+                pf = prev.render(t - prev.start)
+                canvas = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+                if s.trans == "push":
+                    canvas.paste(pf, (-int(W * p), 0))
+                    canvas.paste(fr, (int(W * (1 - p)), 0))
+                else:
+                    canvas.paste(pf, (0, -int(H * p)))
+                    canvas.paste(fr, (0, int(H * (1 - p))))
+                fr = canvas
+            elif s.trans == "zoom":   # the new scene arrives with a quick zoom-out over a crossfade
+                pf = prev.render(t - prev.start)
+                z = 1.0 + 0.18 * (1 - p)
+                cw, ch = int(W / z), int(H / z)
+                zf = fr.crop(((W - cw) // 2, (H - ch) // 2, (W - cw) // 2 + cw, (H - ch) // 2 + ch)).resize((W, H), Image.BILINEAR)
+                fr = Image.blend(pf, zf, min(1.0, p * 1.6))
         # fade-to-black tail for scenes that ask for it
         tail = getattr(s, "fade_out", 0.0)
         if tail and lt > s.dur - tail:

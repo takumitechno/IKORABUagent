@@ -111,7 +111,12 @@ def synth_lines(spec):
         for j, ln in enumerate(sc["lines"]):
             say = ln.get("say", ln["text"]).replace("\n", "")
             if engine == "voicevox":
-                x, cuts = vv_line(spec["id"], k, j, say, int(v["voice"]), speed, v)
+                vl = dict(v)
+                if sc["type"] == "hook" and "hook_intonation" in v:
+                    vl["intonation"] = v["hook_intonation"]
+                if "intonation" in ln:
+                    vl["intonation"] = ln["intonation"]
+                x, cuts = vv_line(spec["id"], k, j, say, int(v["voice"]), speed, vl)
             else:
                 x = tts.synth(say.replace("|", ""), speed)
                 parts = [len(p) for p in say.split("|")]
@@ -290,6 +295,256 @@ def build_timing(spec, waves):
     return mc.Timing(spec["id"])
 
 
+# ---------------------------------------------------------------- motion (MC_MOTION=1: livelier camera and cuts)
+import math  # noqa: E402
+
+from engine import ease_out_cubic  # noqa: E402
+
+MOTION = os.environ.get("MC_MOTION") == "1"
+_photos = {}
+
+
+def photo(key):
+    """Background still: lighter blur and darkening than the series default when MC_MOTION is on."""
+    if not MOTION:
+        return edu.photo(key)
+    if key not in _photos:
+        name, masks = edu.IMG[key]
+        _photos[key] = mc.Photo(name, "neutral", blur=float(os.environ.get("MC_BG_BLUR", 2.5)),
+                                darken=float(os.environ.get("MC_BG_DARK", 0.42)), masks=masks)
+    return _photos[key]
+
+
+def backdrop(head, dur):
+    """Full-screen photos with a stronger move than nx.backdrop: a zoom-in snap at each cut, then a clear
+    push-in or pull-out with a sideways drift (alternating per shot)."""
+    shots = []
+    for k, (t0, key, src) in enumerate(head):
+        t1 = head[k + 1][0] if k + 1 < len(head) else dur
+        shots.append((t0, photo(key), t1 - t0 + 0.4, max(0.0, min(1.0, (src[1] + src[3]) / 2)), (-1, 1)[k % 2]))
+
+    def one(i, t):
+        t0, ph, d, cy, drift = shots[i]
+        p = max(0.0, min(1.0, (t - t0) / max(0.1, d)))
+        snap = 0.10 * (1 - ease_out_cubic(max(0.0, min(1.0, (t - t0) / 0.45))))
+        z = (1.08 + 0.14 * p) if drift > 0 else (1.22 - 0.14 * p)
+        return ph.render(z + snap, 0.5 + 0.16 * drift * (p - 0.5), cy).convert("RGBA")
+
+    def fn(t):
+        k = max(i for i, s in enumerate(shots) if t >= s[0] or i == 0)
+        fr = one(k, t)
+        if k and t - shots[k][0] < 0.22:
+            fr = Image.blend(one(k - 1, t), fr, (t - shots[k][0]) / 0.22)
+        return fr
+    return fn
+
+
+class Punch:
+    """Camera push on the beats: the whole frame zooms in a little and settles (scene-local times)."""
+
+    def __init__(self, times, amt=0.03, dur=0.42):
+        self.times, self.amt, self.dur = sorted(times), amt, dur
+
+    def draw(self, frame, t):
+        live = [t0 for t0 in self.times if 0 <= t - t0 < self.dur]
+        if not live:
+            return
+        p = (t - live[-1]) / self.dur
+        z = 1 + self.amt * (1 - ease_out_cubic(p)) * min(1.0, p * 8)
+        cw, ch = int(W / z), int(frame.height / z)
+        x0, y0 = (W - cw) // 2, (frame.height - ch) // 2
+        frame.paste(frame.crop((x0, y0, x0 + cw, y0 + ch)).resize(frame.size, Image.BILINEAR), (0, 0))
+
+
+class Shake:
+    """A short, decaying shake of the whole frame (for the hook's stamp)."""
+
+    def __init__(self, t, amp=16, dur=0.35):
+        self.t, self.amp, self.dur = t, amp, dur
+
+    def draw(self, frame, t):
+        p = (t - self.t) / self.dur
+        if not 0 <= p < 1:
+            return
+        a = self.amp * (1 - p) ** 2
+        dx, dy = int(a * math.sin(p * 37)), int(a * 0.6 * math.cos(p * 29))
+        frame.paste(frame.copy(), (dx, dy))
+
+
+class DrawMark:
+    """A red circle (or yellow highlighter) drawn on over dur seconds, around a frame box."""
+
+    def __init__(self, box, t, kind="circle", dur=0.4, color=RED):
+        self.box, self.t, self.kind, self.dur, self.color = box, t, kind, dur, color
+
+    def draw(self, frame, t):
+        p = (t - self.t) / self.dur
+        if p < 0:
+            return
+        p = min(1.0, p)
+        x0, y0, x1, y1 = self.box
+        ss = 2
+        pad = 30
+        w, h = int(x1 - x0) + pad * 2, int(y1 - y0) + pad * 2
+        layer = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        if self.kind == "circle":
+            e = ease_out_cubic(p)
+            d.arc((pad * ss * 0.4, pad * ss * 0.4, (w - pad * 0.4) * ss, (h - pad * 0.4) * ss), -100, -100 + 370 * e,
+                  fill=self.color + (255,), width=9 * ss)
+        else:   # highlighter band over the text
+            d.rectangle((pad * ss, (pad + (y1 - y0) * 0.55) * ss, (pad + (x1 - x0) * ease_out_cubic(p)) * ss,
+                         (pad + (y1 - y0) * 0.98) * ss), fill=(255, 214, 10, 110))
+        frame.alpha_composite(layer.resize((w, h), Image.LANCZOS), (int(x0 - pad), int(y0 - pad)))
+
+
+def _mark(img, box):
+    img.info["mark"] = tuple(int(v) for v in box)
+    return img
+
+
+def prop_ad(head, text, size=92, w=720, note=None):
+    """Sample job-ad / review card: grey head pill, big text; info['mark'] = the text box."""
+    body = edu3.multiline(text.split("\n"), size, gap=1.25)
+    h = body.height + 150 + (60 if note else 0)
+    img, pad = nx.card(w, h, r=34)
+    img.alpha_composite(mc.pill(head, 34, bg=(232, 236, 242), fg=GREY, weight=700, padx=20, pady=9), (pad + 40, pad + 34))
+    x, y = pad + (w - body.width) // 2, pad + 120
+    img.alpha_composite(body, (x, y))
+    if note:
+        paste_mid(img, label(note, 34, 700, GREY), pad + w / 2, pad + h - 44)
+    return _mark(img, (x, y, x + body.width, y + body.height))
+
+
+def prop_doc(title, rows, hi=0, w=820):
+    """Form / résumé snippet: title band and label-value rows; info['mark'] = the highlighted value."""
+    rh = 112
+    h = 110 + rh * len(rows) + 30
+    img, pad = nx.card(w, h, r=28)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((pad, pad, pad + w, pad + 96), 28, fill=(236, 240, 246))
+    d.rectangle((pad, pad + 60, pad + w, pad + 96), fill=(236, 240, 246))
+    img.alpha_composite(label(title, 40, 900, INK), (pad + 40, pad + 24))
+    box = None
+    for i, (k, v) in enumerate(rows):
+        y = pad + 120 + rh * i
+        img.alpha_composite(label(k, 40, 700, GREY), (pad + 44, y + 30))
+        val = edu3.multiline([v], 64)
+        img.alpha_composite(val, (pad + 300, y + 14))
+        if i == hi:
+            box = (pad + 300, y + 14, pad + 300 + val.width, y + 14 + val.height)
+        if i < len(rows) - 1:
+            d.line([(pad + 40, y + rh), (pad + w - 40, y + rh)], fill=(225, 228, 234), width=3)
+    return _mark(img, box)
+
+
+def prop_phone(kind, title="", body="", app="お知らせ"):
+    """Phone (no real app): a notification banner, a feed of posts, or a list of saved job ads."""
+    ph, (x0, y0, x1, y1) = mc.phone_frame(w=560, h=700, r=60)
+    d = ImageDraw.Draw(ph)
+    box = None
+    if kind == "notice":
+        paste_mid(ph, label("12:30", 64, 700, (60, 66, 80)), (x0 + x1) / 2, y0 + 110)
+        bw = x1 - x0 - 40
+        b, bp = nx.card(bw, 230, r=26)
+        b.alpha_composite(mc.pill(app, 26, bg=TEAL, padx=12, pady=5), (bp + 24, bp + 22))
+        b.alpha_composite(edu3.multiline([title], 44), (bp + 24, bp + 76))
+        b.alpha_composite(label(body, 32, 500, GREY), (bp + 24, bp + 160))
+        bx, by = x0 + 20 - bp, y0 + 190 - bp
+        ph.alpha_composite(b, (bx, by))
+        box = (bx + bp, by + bp, bx + bp + bw, by + bp + 230)
+    elif kind == "feed":
+        for i in range(3):
+            y = y0 + 40 + i * 205
+            d.rounded_rectangle((x0 + 30, y, x1 - 30, y + 180), 22, fill=(255, 255, 255), outline=(225, 228, 234), width=3)
+            d.rounded_rectangle((x0 + 50, y + 20, x0 + 190, y + 160), 16, fill=(210, 226, 232))
+            for k, ww in enumerate((220, 160)):
+                d.rounded_rectangle((x0 + 215, y + 40 + k * 44, x0 + 215 + ww, y + 64 + k * 44), 10, fill=(215, 219, 226))
+            heart = label("♥", 44, 900, RED)
+            ph.alpha_composite(heart, (x0 + 220, y + 118))
+            ph.alpha_composite(label("投稿", 28, 700, GREY), (x1 - 110, y + 125))
+    elif kind == "saved":
+        ph.alpha_composite(label("保存した求人", 40, 900, INK), (x0 + 34, y0 + 36))
+        for i in range(4):
+            y = y0 + 120 + i * 140
+            d.rounded_rectangle((x0 + 26, y, x1 - 26, y + 118), 20, fill=(255, 255, 255), outline=(225, 228, 234), width=3)
+            ph.alpha_composite(mc.bookmark_icon(46, YELLOW), (x0 + 50, y + 34))
+            for k, ww in enumerate((260, 190)):
+                d.rounded_rectangle((x0 + 120, y + 30 + k * 40, x0 + 120 + ww, y + 52 + k * 40), 10, fill=(215, 219, 226))
+        box = (x0 + 40, y0 + 130, x0 + 110, y0 + 120 + 3 * 140 + 100)
+    return _mark(ph, box) if box else ph
+
+
+def prop_numbers(items):
+    """Two big numbers side by side (label above); info['mark'] = the second number."""
+    cards = []
+    for k, (lab, val) in enumerate(items):
+        img, pad = nx.card(420, 300, r=30, edge=(TEAL, ORANGE)[k % 2])
+        paste_mid(img, label(lab, 46, 700, GREY), pad + 210, pad + 70)
+        paste_mid(img, edu3.multiline([val], 104, align="center"), pad + 210, pad + 190)
+        cards.append((img, pad))
+    w = sum(c[0].width for c in cards) - 40
+    out = Image.new("RGBA", (w, cards[0][0].height), (0, 0, 0, 0))
+    out.alpha_composite(cards[0][0], (0, 0))
+    out.alpha_composite(cards[1][0], (cards[0][0].width - 40, 0))
+    p2 = cards[1][1]
+    return _mark(out, (cards[0][0].width - 40 + p2 + 30, p2 + 120, cards[0][0].width - 40 + p2 + 390, p2 + 270))
+
+
+def prop_code(w=800, h=520):
+    """A schematic code editor (coloured bars, no real code)."""
+    img, pad = nx.card(w, h, r=26, fill=(30, 34, 44, 250))
+    d = ImageDraw.Draw(img)
+    for i, c in enumerate(((236, 94, 94), (240, 190, 60), (90, 200, 120))):
+        d.ellipse((pad + 30 + i * 40, pad + 26, pad + 52 + i * 40, pad + 48), fill=c)
+    img.alpha_composite(label("</>", 40, 900, (120, 200, 255)), (pad + w - 110, pad + 16))
+    cols = [(120, 200, 255), (240, 160, 90), (150, 220, 150), (200, 160, 240)]
+    lens = [0.5, 0.7, 0.35, 0.62, 0.45, 0.75, 0.3, 0.55]
+    for i, ln in enumerate(lens):
+        y = pad + 90 + i * 52
+        d.text((pad + 30, y - 6), str(i + 1), fill=(110, 118, 136), font=mc.font(28, 500))
+        ind = 60 * (i % 3 == 1)
+        d.rounded_rectangle((pad + 90 + ind, y, pad + 90 + ind + int((w - 160) * ln), y + 22), 8, fill=cols[i % 4])
+    return img
+
+
+def prop_qa(q, a):
+    """Interview Q (interviewer, left) and A (applicant, right); info['mark'] = the answer bubble."""
+    hq = mc.pill("面接官", 28, bg=(232, 236, 242), fg=GREY, weight=700, padx=14, pady=6)
+    ha = mc.pill("自分", 28, bg=TEAL, weight=700, padx=14, pady=6)
+    bq = edu3.bubble([q], w=640, size=64, head=hq)
+    ba = edu3.bubble([a], w=560, size=80, head=ha, tail="right", tone="ok")
+    out = Image.new("RGBA", (900, bq.height + ba.height + 10), (0, 0, 0, 0))
+    out.alpha_composite(bq, (0, 0))
+    out.alpha_composite(ba, (900 - ba.width, bq.height + 10))
+    return _mark(out, (900 - ba.width + 60, bq.height + 60, 900 - 60, bq.height + ba.height - 20))
+
+
+def prop_icon(kind, text=""):
+    """A big round icon (headset / phone / bag / document / book) with rings and a caption."""
+    s = 300
+    out = Image.new("RGBA", (560, 460), (0, 0, 0, 0))
+    d = ImageDraw.Draw(out)
+    cx, cy = 280, 190
+    for r, a in ((230, 50), (195, 90)):
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(255, 255, 255, a), width=6)
+    d.ellipse((cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2), fill=TEAL)
+    ic = {"headset": lambda: edu3.headset_icon(190), "phone": lambda: nx.edu.phone_icon(220, TEAL),
+          "bag": lambda: mc.bag_icon(180, (255, 255, 255)), "doc": lambda: mc.doc_icon(180, (255, 255, 255)),
+          "book": lambda: mc.book_icon(180, (255, 255, 255))}[kind]()
+    paste_mid(out, ic, cx, cy)
+    if text:
+        paste_mid(out, mc.pill(text, 40, bg=(255, 255, 255), fg=INK, padx=24, pady=10), cx, 420)
+    return out
+
+
+PROPS = {"ad": lambda p: prop_ad(p["head"], p["text"], p.get("size", 92), p.get("w", 720), p.get("note")),
+         "doc": lambda p: prop_doc(p["title"], p["rows"], p.get("hi", 0)),
+         "phone": lambda p: prop_phone(p["phone"], p.get("title", ""), p.get("body", ""), p.get("app", "お知らせ")),
+         "numbers": lambda p: prop_numbers(p["items"]), "code": lambda p: prop_code(),
+         "qa": lambda p: prop_qa(p["q"], p["a"]), "icon": lambda p: prop_icon(p["icon"], p.get("text", ""))}
+
+
 # ---------------------------------------------------------------- layouts (one per scene type)
 def line_t(tm, sid, sc, j, default=0):
     """Scene-local time of line j (clamped) for timing an element to the words; 0.5 = halfway through line 0."""
@@ -299,7 +554,7 @@ def line_t(tm, sid, sc, j, default=0):
     return a + (float(j) - int(j)) * (tm.mark(sid, f"{sid}_E{k}") - a)
 
 
-def tel(tm, sid, size=None):
+def tel(tm, sid, size=None):  # noqa: D401
     tid = f"{sid}_t"
     if tid not in tm.tel:
         return []
@@ -313,6 +568,8 @@ def hook_size(text, top=108, width=860):
 
 
 def lay_hook(tm, sid, sc, spec):
+    if sc.get("prop"):
+        return lay_hook_prop(tm, sid, sc, spec)
     if sc.get("center"):   # the question itself, large in the middle of the first frame
         ov = [nx.Flash(0.0), nx.topic(spec.get("topic", "未経験転職"), cy=sc.get("topic_y", 560)),
               at(W / 2, sc.get("y", 800), mc.emph(sc["headline"], sc.get("size") or hook_size(sc["headline"])), 0.0,
@@ -338,6 +595,42 @@ def lay_hook(tm, sid, sc, spec):
     return ov, se
 
 
+def lay_hook_prop(tm, sid, sc, spec):
+    """Hook with a concrete object: the question (top), the object slamming in, a drawn mark on its key part,
+    and a red stamp with a shake at the end of the first line. `fx` picks the entrance: slam / down / left / punch."""
+    pr = sc["prop"]
+    img = PROPS[pr["kind"]](pr)
+    cy = pr.get("y", 990 if pr["kind"] == "phone" else 880)
+    fx = sc.get("fx", "slam")
+    size = sc.get("size") or hook_size(sc["headline"], top=100, width=900)
+    head = at(W / 2, mc.TOP_CY + (10 if sc["headline"].count("\n") else 0), mc.emph(sc["headline"], size), 0.0,
+              anim="punch", dur_in=0.25)
+    anim = {"slam": "punch", "down": "down", "left": "left", "punch": "punch"}[fx]
+    ov = [nx.Flash(0.0, 0.25, 0.9), nx.topic(spec.get("topic", "未経験転職"), cy=200), head,
+          at(W / 2, cy, img, 0.06, anim=anim, dur_in=0.22 if fx == "slam" else 0.32)]
+    se = [(0.06, "hit", 1.0)]
+    beats = [0.06]
+    end = tm.mark(sid, f"{sid}_E0")
+    if img.info.get("mark") and sc.get("mark", "circle"):
+        x0, y0, x1, y1 = img.info["mark"]
+        ox, oy = W / 2 - img.width / 2, cy - img.height / 2
+        tmk = line_t(tm, sid, sc, sc.get("mark_at", 0.45), 0)
+        ov.append(DrawMark((ox + x0, oy + y0, ox + x1, oy + y1), tmk, kind=sc.get("mark", "circle")))
+        se.append((tmk, "accent", 0.9))
+        beats.append(tmk)
+    if sc.get("stamp"):
+        ts = max(0.5, end - 0.15)
+        sy = cy - 40 if pr["kind"] == "icon" else min(cy + img.height / 2 + 10, 1400)
+        sx = W / 2 + (250 if pr["kind"] == "icon" else sc.get("stamp_dx", 170))
+        ov.append(at(sx, sy, nx.stamp(sc["stamp"], size=64), ts,
+                     anim="punch", dur_in=0.2))
+        ov.append(Shake(ts + 0.05))
+        se.append((ts, "hit", 1.0))
+        beats.append(ts)
+    ov.append(Punch(beats, amt=0.06))
+    return ov, se
+
+
 def side_box(d, w=410):
     return nx.money_box(d.get("head", ""), d.get("label", ""), d.get("value", ""), w=w,
                         head_color=COLORS.get(d.get("color", "teal"), TEAL))
@@ -352,7 +645,7 @@ def lay_compare(tm, sid, sc, spec):
     if sc.get("vs"):
         ov.append(at(W / 2, 830, label(sc["vs"], 96, 900, YELLOW), tr + 0.2, anim="punch"))
     if sc.get("tag"):
-        ov.append(at(W / 2, 600, nx.ex_tag(sc["tag"]), 0.1, anim="fade"))
+        ov.append(at(W / 2, 560, tag_pill(sc["tag"]), 0.1, anim="fade"))
     if sc.get("stamp"):
         t = line_t(tm, sid, sc, sc.get("stamp_at"), len(sc["lines"]) - 1)
         ov += [at(W / 2, 820, nx.stamp(sc["stamp"], size=54), t, anim="punch", dur_in=0.25), nx.Flash(t, 0.16, 0.35)]
@@ -369,7 +662,7 @@ def lay_breakdown(tm, sid, sc, spec):
     times = [line_t(tm, sid, sc, p.get("at"), 0) + 0.2 + 0.4 * k for k, p in enumerate(parts)]
     bar = edu.GrowBar(100, 720, 880, 130, [(p["value"], COLORS.get(p.get("color"), TEAL), p["label"], t)
                                             for p, t in zip(parts, times)], total)
-    ov = tel(tm, sid) + [at(W / 2, 600, nx.ex_tag(sc.get("tag", "割合はイメージ")), 0.1, anim="fade"), bar]
+    ov = tel(tm, sid) + [at(W / 2, 600, tag_pill(sc.get("tag", "割合はイメージ")), 0.1, anim="fade"), bar]
     se = [(t, "pop" if k % 2 == 0 else "pop_hi", 0.8) for k, t in enumerate(times)]
     xs = {1: [540], 2: [300, 780], 3: [190, 520, 850]}.get(len(parts), [])
     for k, (p, x) in enumerate(zip(parts, xs)):
@@ -435,10 +728,10 @@ def lay_cards(tm, sid, sc, spec):
     cw, xs = (380, (275, 805)) if sc.get("vs") else (420, (300, 780))
     for k, c in enumerate(sc["cards"][:4]):
         t = line_t(tm, sid, sc, c.get("at"), min(k, len(sc["lines"]) - 1))
-        img, pad = nx.card(cw, 150, r=28)
-        paste_mid(img, label(c["title"], 50 if len(c["title"]) <= 7 else 44, 900, INK), pad + cw / 2, pad + 56)
+        img, pad = nx.card(cw, 160, r=28)
+        paste_mid(img, label(c["title"], 54 if len(c["title"]) <= 6 else 46, 900, INK), pad + cw / 2, pad + 58)
         if c.get("sub"):
-            paste_mid(img, label(c["sub"], 34, 700, TEAL), pad + cw / 2, pad + 112)
+            paste_mid(img, label(c["sub"], 40 if len(c["sub"]) <= 8 else 36, 700, TEAL), pad + cw / 2, pad + 114)
         y0 = 1000 if sc.get("top") else 760
         ov.append(at(xs[k % 2], y0 + (k // 2) * 170, img, t, anim="pop"))
         se.append((t, "pop" if k % 2 == 0 else "pop_hi", 0.8))
@@ -450,8 +743,8 @@ def lay_cards(tm, sid, sc, spec):
 
 def lay_quote(tm, sid, sc, spec):
     t = line_t(tm, sid, sc, sc.get("at"), 0)
-    head = mc.pill(sc.get("head", ""), 30, bg=(232, 236, 242), fg=GREY, weight=700, padx=18, pady=8) if sc.get("head") else None
-    q = edu3.bubble(sc["quote"], w=820, size=56, head=head)
+    head = mc.pill(sc.get("head", ""), 36, bg=(232, 236, 242), fg=GREY, weight=700, padx=20, pady=9) if sc.get("head") else None
+    q = edu3.bubble(sc["quote"], w=860, size=64, head=head)
     cy = 880 if sc.get("stamp") else 900
     ov, se = tel(tm, sid) + [at(W / 2, cy, q, t - 0.1, anim="pop")], [(t - 0.1, "click", 0.9)]
     if sc.get("stamp"):
@@ -472,6 +765,11 @@ def lay_cta(tm, sid, sc, spec):
     kind = sc.get("kind", "save")
     img = nx.cta_save(300) if kind == "save" else cta_line() if kind == "line" else nx.cta_link()
     return tel(tm, sid) + [at(W / 2, 860, img, t, anim="punch", dur_in=0.3)], [(t, "cta", 1.0)]
+
+
+def tag_pill(text):
+    """「例」「説明用」 tags: readable on a phone (the series default is 26 px)."""
+    return mc.pill(text, 34, bg=(232, 236, 242), fg=GREY, weight=700, padx=18, pady=8)
 
 
 def node_card(text, w=300, h=190, size=40, color=TEAL, sub=None):
@@ -499,13 +797,13 @@ def lay_flow(tm, sid, sc, spec):
         y = y0 + r * gap + (40 if row.get("head") else 0)
         t = line_t(tm, sid, sc, row.get("at"), min(r, len(sc["lines"]) - 1))
         if row.get("head"):
-            ov.append(at(W / 2, y - 140, mc.pill(row["head"], 34, bg=(255, 255, 255), fg=INK, padx=22, pady=8), t - 0.1,
+            ov.append(at(W / 2, y - 150, mc.pill(row["head"], 40, bg=(255, 255, 255), fg=INK, padx=24, pady=9), t - 0.1,
                          anim="fade"))
         cols = row.get("colors", [])
         for i, (txt, x) in enumerate(zip(nodes, xs)):
             col = COLORS.get(cols[i] if i < len(cols) else "teal", TEAL)
             ti = t + (0.35 * i if row.get("stagger", True) else 0)
-            ov.append(at(x, y, node_card(txt, w=w, color=col, size=row.get("size", 46 if n <= 2 else 40)), ti,
+            ov.append(at(x, y, node_card(txt, w=w, color=col, size=row.get("size", 54 if n <= 2 else 46)), ti,
                          anim="pop"))
             se.append((ti, "pop" if i % 2 == 0 else "pop_hi", 0.75))
             if i:
@@ -513,7 +811,7 @@ def lay_flow(tm, sid, sc, spec):
                 ov.append(at(xa, y, mc.arrow(54, 46), ti - 0.12, anim="left"))
                 labs = row.get("arrows", [])
                 if i - 1 < len(labs) and labs[i - 1]:
-                    ov.append(at(xa, y - (62 if row.get("head") else 130), mc.pill(labs[i - 1], 30, bg=YELLOW, fg=INK,
+                    ov.append(at(xa, y - (62 if row.get("head") else 130), mc.pill(labs[i - 1], 36, bg=YELLOW, fg=INK,
                                                                                  padx=16, pady=7), ti,
                                  anim="pop"))
     if sc.get("note"):
@@ -521,7 +819,7 @@ def lay_flow(tm, sid, sc, spec):
         ov.append(at(W / 2, sc.get("note_y", 1120), mc.emph(sc["note"], 58), t, anim="pop"))
         se.append((t, "accent", 0.9))
     if sc.get("tag"):
-        ov.append(at(W / 2, 480, nx.ex_tag(sc["tag"]), 0.1, anim="fade"))
+        ov.append(at(W / 2, 480, tag_pill(sc["tag"]), 0.1, anim="fade"))
     return ov, se
 
 
@@ -531,7 +829,7 @@ def lay_calc(tm, sid, sc, spec):
     rows = sc["rows"]
     ov, se = tel(tm, sid), []
     if sc.get("tag"):
-        ov.append(at(W / 2, 560, nx.ex_tag(sc["tag"]), 0.1, anim="fade"))
+        ov.append(at(W / 2, 540, tag_pill(sc["tag"]), 0.1, anim="fade"))
     y0, step = 680, 130
     for i, r in enumerate(rows):
         t = line_t(tm, sid, sc, r.get("at"), 0) + r.get("delay", 0)
@@ -551,13 +849,13 @@ def lay_memo(tm, sid, sc, spec):
     d = ImageDraw.Draw(ph)
     x0, y0, x1, _ = box
     d.rectangle((x0, y0, x1, y0 + 90), fill=(245, 246, 248))
-    paste_mid(ph, label(sc.get("title", "メモ"), 38, 900, INK), (x0 + x1) / 2, y0 + 48)
+    paste_mid(ph, label(sc.get("title", "メモ"), 42, 900, INK), (x0 + x1) / 2, y0 + 48)
     ov.append(at(W / 2, 860, ph, 0.05, anim="up"))
     top = 860 - ph.height / 2 + y0 + 140
     for i, it in enumerate(sc["items"]):
         t = line_t(tm, sid, sc, it.get("at"), 0) + it.get("delay", 0)
-        txt = edu3.multiline(it["text"].split("\n"), 48, gap=1.3)
-        dot = mc.pill(it.get("tag", "・"), 30, bg=TEAL, padx=14, pady=7)
+        txt = edu3.multiline(it["text"].split("\n"), 52, gap=1.3)
+        dot = mc.pill(it.get("tag", "・"), 34, bg=TEAL, padx=16, pady=8)
         row = Image.new("RGBA", (580, max(txt.height, dot.height) + 10), (0, 0, 0, 0))
         row.alpha_composite(dot, (0, 4))
         row.alpha_composite(txt, (dot.width + 16, 0))
@@ -570,11 +868,11 @@ def lay_build(tm, sid, sc, spec):
     """One card (例: 回答・志望動機) whose sentence is assembled piece by piece; pieces: [{"text", "at", "tag"}]."""
     ov, se = tel(tm, sid), []
     pieces = sc["pieces"]
-    rows = [edu3.multiline(p["text"].split("\n"), sc.get("size", 46), gap=1.32) for p in pieces]
+    rows = [edu3.multiline(p["text"].split("\n"), sc.get("size", 52), gap=1.32) for p in pieces]
     lh = [r.height + 34 for r in rows]
-    w, h = 900, sum(lh) + 120
+    w, h = 940, sum(lh) + 130
     card_img, pad = nx.card(w, h, r=30)
-    head = mc.pill(sc.get("head", "例"), 30, bg=(232, 236, 242), fg=GREY, weight=700, padx=18, pady=8)
+    head = mc.pill(sc.get("head", "例"), 36, bg=(232, 236, 242), fg=GREY, weight=700, padx=20, pady=9)
     card_img.alpha_composite(head, (pad + 36, pad + 26))
     cy = sc.get("y", 860)
     ov.append(at(W / 2, cy, card_img, 0.05, anim="up"))
@@ -582,7 +880,7 @@ def lay_build(tm, sid, sc, spec):
     y = top
     for p, r, hgt in zip(pieces, rows, lh):
         t = line_t(tm, sid, sc, p.get("at"), 0) + p.get("delay", 0)
-        tag = mc.pill(p["tag"], 26, bg=COLORS.get(p.get("color", "teal"), TEAL), padx=12, pady=6) if p.get("tag") else None
+        tag = mc.pill(p["tag"], 32, bg=COLORS.get(p.get("color", "teal"), TEAL), padx=14, pady=7) if p.get("tag") else None
         row = Image.new("RGBA", (w - 80, hgt), (0, 0, 0, 0))
         x = 0
         if tag:
@@ -620,9 +918,18 @@ LAYOUTS = {"hook": lay_hook, "compare": lay_compare, "breakdown": lay_breakdown,
 def backgrounds(tm, sid, sc, k):
     """bg: a key, or [[key, line_index], ...]; default: one still from the pool per scene."""
     bg = sc.get("bg") or BG_POOL[k % len(BG_POOL)]
-    if isinstance(bg, str):
-        return [(0, bg)]
-    return [(0 if n == 0 else line_t(tm, sid, sc, j), key) for n, (key, j) in enumerate(bg)]
+    items = [(0, bg)] if isinstance(bg, str) else [(0 if n == 0 else line_t(tm, sid, sc, j), key)
+                                                   for n, (key, j) in enumerate(bg)]
+    for _, key in items:
+        if "@" in key and key not in edu3.FACE:
+            base, cy = key.split("@")
+            base_img = base if base in edu.IMG else base.rsplit("_", 1)[0]
+            edu.IMG[key] = edu.IMG[base_img]
+            edu3.FACE[key] = (0, float(cy) - 0.1, 1, float(cy) + 0.1)
+    return items
+
+
+TRANS = ["push", "zoom", "pushup", "zoom"]
 
 
 def build(tm, spec):
@@ -630,7 +937,14 @@ def build(tm, spec):
     for k, sc in enumerate(spec["scenes"]):
         sid = f"s{k + 1}"
         ov, se = LAYOUTS[sc["type"]](tm, sid, sc, spec)
-        scenes.append(nx.scene(tm, sid, ov, *backgrounds(tm, sid, sc, k)))
+        if MOTION:
+            if sc["type"] != "hook":
+                ov.append(Punch([t for t, _, _ in se], amt=0.025))
+            head = edu3.heads(*backgrounds(tm, sid, sc, k))
+            trans = sc.get("trans", TRANS[k % len(TRANS)])
+            scenes.append(tm.scene(sid, backdrop(head, tm.dur(sid)), ov, trans=trans, trans_dur=0.3))
+        else:
+            scenes.append(nx.scene(tm, sid, ov, *backgrounds(tm, sid, sc, k)))
         start = tm.scenes[sid]["start"]
         sfx += [(start + t, kind, g) for t, kind, g in se]
     return scenes, sfx

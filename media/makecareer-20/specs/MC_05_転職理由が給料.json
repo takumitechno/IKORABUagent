@@ -6,23 +6,51 @@
  "voice": {
   "engine": "voicevox",
   "voice": 11,
-  "speed": 1.1
+  "speed": 1.1,
+  "intonation": 1.15,
+  "hook_intonation": 1.3
  },
  "bgm": "calm",
  "scenes": [
   {
    "type": "hook",
-   "center": true,
    "headline": "転職理由が給料。\n{言っていい？}",
    "bg": "c_interview",
+   "fx": "down",
+   "stamp": "言っていい？",
+   "prop": {
+    "kind": "qa",
+    "q": "転職理由は？",
+    "a": "{給料}です",
+    "y": 900
+   },
    "lines": [
     "転職理由が給料。言っていい？"
-   ]
+   ],
+   "mark": "circle",
+   "stamp_dx": -170
   },
   {
    "type": "flow",
    "telop": "本音は{大切な理由}",
-   "bg": "p3_desk",
+   "bg": [
+    [
+     "p3_desk",
+     0
+    ],
+    [
+     "p3_phone",
+     0.556
+    ],
+    [
+     "p3_desk",
+     1.0
+    ],
+    [
+     "p3_phone",
+     1.263
+    ]
+   ],
    "rows": [
     {
      "nodes": [
@@ -44,7 +72,24 @@
    "type": "build",
    "telop": "例えば、こう{組み立てる}",
    "head": "回答の例",
-   "bg": "p7_suggest",
+   "bg": [
+    [
+     "p7_suggest",
+     0
+    ],
+    [
+     "p7_teach",
+     0.615
+    ],
+    [
+     "p7_suggest",
+     1.0
+    ],
+    [
+     "p7_teach",
+     1.524
+    ]
+   ],
    "pieces": [
     {
      "text": "販売で培った{提案力}を、",
@@ -75,7 +120,16 @@
   {
    "type": "flow",
    "telop": "{経験}と{やりたい仕事}をつなぐ",
-   "bg": "p4_meeting",
+   "bg": [
+    [
+     "p4_meeting",
+     0
+    ],
+    [
+     "p4_explain",
+     0.385
+    ]
+   ],
    "rows": [
     {
      "nodes": [
@@ -96,7 +150,16 @@
    "type": "cta",
    "kind": "line",
    "telop": "{伝え方}を相談したい人は",
-   "bg": "p5_home",
+   "bg": [
+    [
+     "p5_home",
+     0
+    ],
+    [
+     "p5_street",
+     0.462
+    ]
+   ],
    "lines": [
     "伝え方を相談したい人は、|プロフィールのLINEから。"
    ]

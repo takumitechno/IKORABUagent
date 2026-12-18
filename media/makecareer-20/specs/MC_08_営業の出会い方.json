@@ -6,23 +6,42 @@
  "voice": {
   "engine": "voicevox",
   "voice": 11,
-  "speed": 1.1
+  "speed": 1.1,
+  "intonation": 1.15,
+  "hook_intonation": 1.3
  },
  "bgm": "drive",
  "scenes": [
   {
    "type": "hook",
-   "center": true,
    "headline": "営業って、\n{全部飛び込み？}",
    "bg": "b_street",
+   "fx": "left",
+   "stamp": "全部 飛び込み？",
+   "prop": {
+    "kind": "icon",
+    "icon": "bag",
+    "text": "営業の仕事"
+   },
    "lines": [
     "営業って、全部飛び込み？"
-   ]
+   ],
+   "mark": "",
+   "stamp_dx": 190
   },
   {
    "type": "flow",
    "telop": "見るのは{出会う方法}",
-   "bg": "p7_suggest",
+   "bg": [
+    [
+     "p7_suggest",
+     0
+    ],
+    [
+     "p7_teach",
+     0.379
+    ]
+   ],
    "rows": [
     {
      "nodes": [
@@ -42,7 +61,20 @@
   {
    "type": "flow",
    "telop": "営業の{出会い方}",
-   "bg": "p4_meeting",
+   "bg": [
+    [
+     "p4_meeting",
+     0
+    ],
+    [
+     "p4_explain",
+     0.395
+    ],
+    [
+     "p4_meeting",
+     0.737
+    ]
+   ],
    "rows": [
     {
      "head": "新しく声をかける",
@@ -78,7 +110,16 @@
   {
    "type": "quote",
    "telop": "{反響営業}なら…",
-   "bg": "p6_office",
+   "bg": [
+    [
+     "p6_office",
+     0
+    ],
+    [
+     "p6_train",
+     0.435
+    ]
+   ],
    "head": "よくある思い込み",
    "quote": [
     "{楽}・{ノルマなし}？"
@@ -92,7 +133,16 @@
   {
    "type": "cards",
    "telop": "{両方}を確認",
-   "bg": "p4_desk",
+   "bg": [
+    [
+     "p4_desk",
+     0
+    ],
+    [
+     "p4_meeting",
+     0.571
+    ]
+   ],
    "vs": "＋",
    "cards": [
     {
@@ -112,7 +162,16 @@
    "type": "cta",
    "kind": "line",
    "telop": "{接客経験}を活かすなら",
-   "bg": "p5_teach",
+   "bg": [
+    [
+     "p5_teach",
+     0
+    ],
+    [
+     "p5_serve",
+     0.406
+    ]
+   ],
    "lines": [
     "接客経験を活かす選択肢は、|プロフィールのLINEから無料相談へ。"
    ]

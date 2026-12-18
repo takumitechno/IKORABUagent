@@ -6,23 +6,44 @@
  "voice": {
   "engine": "voicevox",
   "voice": 11,
-  "speed": 1.1
+  "speed": 1.1,
+  "intonation": 1.15,
+  "hook_intonation": 1.3
  },
  "bgm": "bright",
  "scenes": [
   {
    "type": "hook",
-   "center": true,
    "headline": "初めての内定。\n{即答しない。}",
    "bg": "c_calendar_phone",
+   "fx": "down",
+   "stamp": "即答しない",
+   "prop": {
+    "kind": "phone",
+    "phone": "notice",
+    "app": "メール",
+    "title": "内定のご連絡",
+    "body": "（説明用）"
+   },
    "lines": [
     "初めての内定。即答しない。"
-   ]
+   ],
+   "mark": "circle",
+   "stamp_dx": 120
   },
   {
    "type": "quote",
    "telop": "{返事を急ぎたく}なる",
-   "bg": "p6_home",
+   "bg": [
+    [
+     "p6_home",
+     0
+    ],
+    [
+     "p6_office",
+     0.333
+    ]
+   ],
    "head": "内定のお知らせ（説明用）",
    "quote": [
     "{内定}のご連絡"
@@ -34,7 +55,16 @@
   {
    "type": "checklist",
    "telop": "{書面}で確認する4つ",
-   "bg": "p4_desk",
+   "bg": [
+    [
+     "p4_desk",
+     0
+    ],
+    [
+     "p4_meeting",
+     0.667
+    ]
+   ],
    "items": [
     {
      "text": "{給与}",
@@ -60,7 +90,16 @@
   {
    "type": "flow",
    "telop": "違えば{返答前}に",
-   "bg": "c_interview",
+   "bg": [
+    [
+     "c_interview",
+     0
+    ],
+    [
+     "c_interview_back",
+     0.522
+    ]
+   ],
    "rows": [
     {
      "nodes": [
@@ -82,7 +121,16 @@
   {
    "type": "cards",
    "telop": "{返答期限}も確認",
-   "bg": "c_calendar",
+   "bg": [
+    [
+     "c_calendar",
+     0
+    ],
+    [
+     "c_calendar_phone",
+     0.435
+    ]
+   ],
    "cards": [
     {
      "title": "返答期限",
@@ -103,7 +151,16 @@
    "type": "cta",
    "kind": "line",
    "telop": "{選び方}に迷ったら",
-   "bg": "a_sunset",
+   "bg": [
+    [
+     "a_sunset",
+     0
+    ],
+    [
+     "a_sunset@0.75",
+     0.406
+    ]
+   ],
    "lines": [
     "転職先の選び方に迷ったら、|プロフィールのLINEから無料相談へ。"
    ]

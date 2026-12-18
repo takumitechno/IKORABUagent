@@ -6,23 +6,44 @@
  "voice": {
   "engine": "voicevox",
   "voice": 11,
-  "speed": 1.1
+  "speed": 1.1,
+  "intonation": 1.15,
+  "hook_intonation": 1.3
  },
  "bgm": "calm",
  "scenes": [
   {
    "type": "hook",
-   "center": true,
    "headline": "転職で落ちた。\n{自分がダメ？}",
    "bg": "p6_home",
+   "fx": "down",
+   "stamp": "自分がダメ？",
+   "prop": {
+    "kind": "phone",
+    "phone": "notice",
+    "app": "メール",
+    "title": "選考結果のお知らせ",
+    "body": "今回は見送りと…（説明用）"
+   },
    "lines": [
     "転職で落ちた。自分がダメ？"
-   ]
+   ],
+   "mark": "circle",
+   "stamp_dx": 120
   },
   {
    "type": "quote",
    "telop": "{一通}で全部を採点しない",
-   "bg": "a_home",
+   "bg": [
+    [
+     "a_home",
+     0
+    ],
+    [
+     "a_home@0.72",
+     0.36
+    ]
+   ],
    "head": "結果のお知らせ（説明用）",
    "quote": [
     "今回は{見送り}となりました"
@@ -34,7 +55,20 @@
   {
    "type": "steps",
    "telop": "振り返るなら{この三つ}",
-   "bg": "p3_desk",
+   "bg": [
+    [
+     "p3_desk",
+     0
+    ],
+    [
+     "p3_phone",
+     0.388
+    ],
+    [
+     "p3_desk",
+     0.633
+    ]
+   ],
    "items": [
     {
      "text": "{応募条件}は合っていた？",
@@ -56,7 +90,20 @@
   {
    "type": "cards",
    "telop": "直せることを{一つ}選ぶ",
-   "bg": "p5_home",
+   "bg": [
+    [
+     "p5_home",
+     0
+    ],
+    [
+     "p5_street",
+     0.542
+    ],
+    [
+     "p5_home",
+     1.0
+    ]
+   ],
    "cards": [
     {
      "title": "自分のせいと",
@@ -78,7 +125,16 @@
    "type": "cta",
    "kind": "line",
    "telop": "{一緒に}応募を見直すなら",
-   "bg": "a_sunset",
+   "bg": [
+    [
+     "a_sunset",
+     0
+    ],
+    [
+     "a_sunset@0.75",
+     0.5
+    ]
+   ],
    "lines": [
     "一緒に応募を見直したい人は、|プロフィールのLINEから。"
    ]

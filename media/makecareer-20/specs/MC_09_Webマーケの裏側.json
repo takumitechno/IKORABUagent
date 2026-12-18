@@ -6,23 +6,40 @@
  "voice": {
   "engine": "voicevox",
   "voice": 11,
-  "speed": 1.1
+  "speed": 1.1,
+  "intonation": 1.15,
+  "hook_intonation": 1.3
  },
  "bgm": "bright",
  "scenes": [
   {
    "type": "hook",
-   "center": true,
    "headline": "Webマーケ、\n{毎日投稿する仕事？}",
    "bg": "c_calendar_phone",
+   "fx": "down",
+   "stamp": "毎日投稿？",
+   "prop": {
+    "kind": "phone",
+    "phone": "feed"
+   },
    "lines": [
     "Webマーケ、毎日投稿する仕事？"
-   ]
+   ],
+   "mark": ""
   },
   {
    "type": "cards",
    "telop": "{画面の裏側}も見る",
-   "bg": "p6_office",
+   "bg": [
+    [
+     "p6_office",
+     0
+    ],
+    [
+     "p6_train",
+     0.552
+    ]
+   ],
    "vs": "→",
    "cards": [
     {
@@ -43,7 +60,16 @@
   {
    "type": "flow",
    "telop": "{見られる}≠{申し込まれる}",
-   "bg": "p4_desk",
+   "bg": [
+    [
+     "p4_desk",
+     0
+    ],
+    [
+     "p4_meeting",
+     0.591
+    ]
+   ],
    "tag": "説明用",
    "rows": [
     {
@@ -69,7 +95,16 @@
   {
    "type": "steps",
    "telop": "{数字}から理由を探す",
-   "bg": "p1_pc",
+   "bg": [
+    [
+     "p1_pc",
+     0
+    ],
+    [
+     "p1_support",
+     0.481
+    ]
+   ],
    "items": [
     {
      "text": "理由を{数字}から探す",
@@ -87,7 +122,24 @@
   {
    "type": "cards",
    "telop": "{予算管理}や{分析}も",
-   "bg": "p6_office",
+   "bg": [
+    [
+     "p6_office",
+     0
+    ],
+    [
+     "p6_train",
+     0.6
+    ],
+    [
+     "p6_office",
+     1.0
+    ],
+    [
+     "p6_train",
+     1.591
+    ]
+   ],
    "cards": [
     {
      "title": "広告の予算管理",
@@ -107,7 +159,16 @@
    "type": "cta",
    "kind": "line",
    "telop": "{職種選び}の相談は",
-   "bg": "p3_desk",
+   "bg": [
+    [
+     "p3_desk",
+     0
+    ],
+    [
+     "p3_phone",
+     0.391
+    ]
+   ],
    "lines": [
     "職種選びの相談は、|プロフィールのLINEから。"
    ]
