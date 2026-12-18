@@ -145,7 +145,7 @@ def _voicevox(text, speed):
     global _vv
     from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceModelFile
     d = os.environ["VOICEVOX_DIR"]
-    style = int(os.environ.get("VOICEVOX_STYLE_ID", "13"))  # 13 = 青山龍星 ノーマル
+    style = int(os.environ.get("VOICEVOX_STYLE_ID", "11"))  # 11 = 玄野武宏 ノーマル (13 青山龍星 needs a prior check for company use)
     if _vv is None:
         ort = Onnxruntime.load_once(filename=os.path.join(d, "onnxruntime", "lib",
                                                            Onnxruntime.LIB_VERSIONED_FILENAME))

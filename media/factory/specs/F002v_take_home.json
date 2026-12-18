@@ -1,0 +1,66 @@
+{
+ "id": "F002v_take_home",
+ "topic": "未経験転職｜給料の比べ方",
+ "voice": {
+  "engine": "voicevox",
+  "voice": 14,
+  "speed": 1.25
+ },
+ "bgm": "bright",
+ "scenes": [
+  {
+   "type": "hook",
+   "headline": "手取り20万→月給25万。\nそれ、{5万アップ？}",
+   "big": "{＋5万？}",
+   "bg": "p3_phone",
+   "lines": [
+    "転職で5万アップ？"
+   ]
+  },
+  {
+   "type": "compare",
+   "telop": "{手取り}と{月給}を比べると",
+   "tag": "例",
+   "stamp": "比較条件が違う",
+   "bg": "c_budget",
+   "left": {
+    "head": "今",
+    "label": "手取り",
+    "value": "20万",
+    "color": "grey"
+   },
+   "right": {
+    "head": "求人",
+    "label": "月給",
+    "value": "25万",
+    "at": 0.55
+   },
+   "lines": [
+    "今の手取り20万と、求人の月給25万。",
+    "その差5万円、\n増えるとは限りません。"
+   ]
+  },
+  {
+   "type": "steps",
+   "telop": "比べるなら{額面同士}",
+   "bg": "p1_pc",
+   "items": [
+    "{額面}同士で比べる",
+    "その後、{手取り}を確認"
+   ],
+   "lines": [
+    "比べるなら、今も次も額面同士。",
+    "その後、手取りを確認。"
+   ]
+  },
+  {
+   "type": "cta",
+   "kind": "save",
+   "telop": "求人を見る前に{保存}",
+   "bg": "p5_home",
+   "lines": [
+    "求人を見る前に保存して。"
+   ]
+  }
+ ]
+}

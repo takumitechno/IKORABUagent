@@ -77,15 +77,38 @@ def synth_lines(spec):
     v = spec.get("voice", {"engine": "kokoro"})
     if v.get("engine", "kokoro") == "none":
         return None
-    os.environ["TTS_BACKEND"] = v.get("engine", "kokoro")
-    if v.get("voice"):
-        os.environ["KOKORO_VOICE" if os.environ["TTS_BACKEND"] == "kokoro" else "FISH_VOICE_ID"] = v["voice"]
+    engine = os.environ["TTS_BACKEND"] = v.get("engine", "kokoro")
+    if engine == "voicevox":
+        if int(v.get("voice", -1)) not in VOICEVOX_CREDIT:
+            sys.exit(f"VOICEVOX style {v.get('voice')} is not in VOICEVOX_CREDIT (check its terms first)")
+        os.environ.setdefault("VOICEVOX_DIR", VOICEVOX_DIR)
+        if not os.path.isdir(os.path.join(os.environ["VOICEVOX_DIR"], "models", "vvms")):
+            sys.exit(f"VOICEVOX is not installed in {os.environ['VOICEVOX_DIR']} (run ../fetch_voicevox.sh)")
+    if v.get("voice") not in (None, ""):
+        key = {"kokoro": "KOKORO_VOICE", "voicevox": "VOICEVOX_STYLE_ID"}.get(engine, "FISH_VOICE_ID")
+        os.environ[key] = str(v["voice"])
     import tts
     speed = float(v.get("speed", 1.1))
     out = []
     for sc in spec["scenes"]:
         out.append([tts.synth(ln.get("say", ln["text"]).replace("\n", ""), speed) for ln in sc["lines"]])
     return out
+
+
+VOICEVOX_DIR = os.path.join(os.path.dirname(ROOT), "recruit-shorts", "sales-to-jimu", "voicevox")
+# style id -> name used in the credit every post needs (「VOICEVOX:<name>」, see models/README.txt in VOICEVOX_DIR).
+# Only voices whose terms allow commercial use with a credit alone are listed; 青山龍星 (13), もち子さん, Voidoll,
+# No.7, ぞん子 and ユーレイちゃん need a prior check or forbid commercial use, so the factory refuses them.
+VOICEVOX_CREDIT = {11: "玄野武宏", 21: "剣崎雌雄", 14: "冥鳴ひまり", 52: "雀松朱司", 53: "麒ヶ島宗麟",
+                   107: "東北ずん子", 108: "東北きりたん", 109: "東北イタコ"}
+
+
+def credit_line(spec):
+    """The credit text the voice's terms require in the post description (None when no credit is needed)."""
+    v = spec.get("voice", {"engine": "kokoro"})
+    if v.get("engine") == "voicevox":
+        return f"VOICEVOX:{VOICEVOX_CREDIT[int(v['voice'])]}"
+    return None
 
 
 def build_timing(spec, waves):
@@ -392,20 +415,22 @@ def hear(name, flag_below=0.55):
     segs, _ = model.transcribe(audio, language="ja", word_timestamps=True, beam_size=5, condition_on_previous_text=False)
     words = [(w.start, w.end, w.word) for sg in segs for w in sg.words]
     norm = lambda t: re.sub(r"[\s、。，．！？!?「」『』“”{}（）()…・〜~]", "", t)
-    ok = True
+    ok, scores = True, []
     for c in tm.subs:
         heard = "".join(w[2] for w in words if c["start"] - 0.05 <= (w[0] + w[1]) / 2 <= c["end"] + 0.05)
         r = difflib.SequenceMatcher(None, norm(c["text"]), norm(heard)).ratio()
         mark = "  " if r >= flag_below else "!!"
         ok = ok and r >= flag_below
+        scores.append(r)
         print(f"  {mark} {r:.2f}  {norm(c['text'])}  ← heard: {norm(heard)}")
-    print(f"{name}: speech check {'OK' if ok else 'look at the lines marked !!'}")
+    print(f"{name}: speech check {'OK' if ok else 'look at the lines marked !!'}"
+          f" (mean {np.mean(scores):.2f}, lowest {min(scores):.2f}, {len(scores)} lines)")
     return ok
 
 
 # ---------------------------------------------------------------- command line
 def cmd_build(paths, preview_times=()):
-    ok = True
+    ok, credits = True, []
     for p in paths:
         spec = load_spec(p)
         tm = build_timing(spec, synth_lines(spec))
@@ -414,6 +439,9 @@ def cmd_build(paths, preview_times=()):
         print("rendered", out, tm.total)
         ok = qa(spec["id"]) and ok
         hear(spec["id"])
+        credits.append((spec["id"], credit_line(spec)))
+    for name, c in credits:
+        print(f"{name}: credit for the post description: {c or '(none needed)'}")
     return ok
 
 

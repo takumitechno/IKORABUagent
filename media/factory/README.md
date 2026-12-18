@@ -3,13 +3,13 @@
 量産用の仕組みです。1本につき `specs/<id>.json` を1つ書くと、ナレーションの音声合成・字幕・図解・効果音・BGM・書き出し・検査までを自動で行います。
 見た目と音は NEXT01〜05（`../next-shorts/`）と同じです（画面いっぱいの写真、上の見出し、中央の図、下の全文字幕、強めの効果音、軽いドラムのBGM）。
 
-**費用はかかりません。** 音声合成は無料の Kokoro、効果音・BGMはプログラムで生成、背景は既存の画像（`../IMAGES.md`）、書き出しはこのマシンの ffmpeg です。
+**費用はかかりません。** 音声合成は無料の Kokoro か VOICEVOX、効果音・BGMはプログラムで生成、背景は既存の画像（`../IMAGES.md`）、書き出しはこのマシンの ffmpeg です。
 
 ## 使い方
 
 ```
 cd media/factory
-bash setup.sh                                  # 新しい環境で最初に1回（フォント・Python部品・音声・音声認識モデル）
+bash setup.sh                                  # 新しい環境で最初に1回（フォント・Python部品・Kokoro・VOICEVOX・音声認識モデル）
 cd src
 python3 factory.py build ../specs/F001_high_income.json         # 1本
 python3 factory.py build ../specs/*.json                        # まとめて（_template.json は除いて指定）
@@ -53,11 +53,19 @@ python3 factory.py types                       # シーンの型・背景・BGM 
 | engine | 費用 | 品質 | 準備 |
 |---|---|---|---|
 | `kokoro` | 無料（Apache-2.0） | 聞き取れるが、Fish Audio の声よりは機械的 | `setup.sh` で入る。男性 `jm_kumo`、女性 `jf_alpha` |
-| `voicevox` | 無料（キャラクターごとの規約で、概要欄などに「VOICEVOX:キャラ名」の表記が必要なものが多い） | 日本語の読みが正確で自然 | 配布が GitHub のみ。環境「IKORABUagent」で始めたセッションで導入する（この環境では GitHub がブロックされていた） |
+| `voicevox` | 無料（声ごとの規約で、投稿の概要欄に「VOICEVOX:キャラ名」の表記が必須） | 日本語の読みが正確で自然 | `setup.sh` から `fetch_voicevox.sh` が入れる（公式の GitHub リリース、版を固定）。男性 `11`（玄野武宏 ノーマル）、女性 `14`（冥鳴ひまり ノーマル） |
 | `fish` | Fish Audio のクレジットを消費 | これまでの Jin の声 | `api.fish.audio` の鍵は環境に保存済み（新しい環境「IKORABUagent」では保存し直しが必要）。声のIDを `voice` に指定 |
 | `none` | 無料 | 音声なし（文字・効果音・BGMだけ） | なし |
 
 Kokoro の速さ 1.35 で、5シーン・12行の台本がおよそ25秒になります。
+
+### VOICEVOX を使うとき
+
+- 台本では `"voice": {"engine": "voicevox", "voice": 11, "speed": 1.25}` のように、`voice` にスタイルIDを書きます（見本：`specs/F001v_high_income.json` 男性、`specs/F002v_take_home.json` 女性）
+- 使える声は `src/factory.py` の `VOICEVOX_CREDIT` に載せたものだけです（玄野武宏 11、剣崎雌雄 21、冥鳴ひまり 14、雀松朱司 52、麒ヶ島宗麟 53、東北ずん子 107、東北きりたん 108、東北イタコ 109）。どれも「VOICEVOX:キャラ名」の表記だけで商用利用できる声です
+- 青山龍星（13）は企業が関わる利用に事前確認が必要なので使いません。もち子さん・Voidoll・No.7・ぞん子・ユーレイちゃんも同じ理由で外しています
+- **投稿の概要欄に表記を必ず入れます。** `build` の最後に「credit for the post description: VOICEVOX:玄野武宏」のように出るので、その文をそのまま貼ります。規約の全文は `../recruit-shorts/sales-to-jimu/voicevox/models/README.txt` と `TERMS.txt`
+- 別の声を足すときは、`models/README.txt` の対応表で VVM の番号を調べ、`VVMS="1 4 12 21 <番号>" bash fetch_voicevox.sh` で取得し、規約を読んでから `VOICEVOX_CREDIT` に足します
 
 ## 量産の流れ
 

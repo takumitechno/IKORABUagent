@@ -188,7 +188,9 @@ MakeCareer の道具（`mc.py`、`fit_audio.py`、`preview.py`、`check.py`）�
 
 - 1本＝`factory/specs/<id>.json`（台本の行と、シーンごとの図の型）。`python3 factory.py build ../specs/<id>.json` で音声合成から書き出し・検査まで自動
 - ナレーションは行ごとに音声合成（無料の Kokoro が既定）するので、時刻合わせ（fit）は要らない
-- 新しい環境では最初に `bash factory/setup.sh`（フォント・Python部品・Kokoro・音声認識モデル）
+- 新しい環境では最初に `bash factory/setup.sh`（フォント・Python部品・Kokoro・VOICEVOX・音声認識モデル）
+- VOICEVOX は `factory/fetch_voicevox.sh` が公式の GitHub リリースから版を固定して取得する（CORE 0.17.1 の Python wheel、voicevox_onnxruntime 1.23.2、Open JTalk 辞書 1.11.1、音声モデル 0.17.1 の 1・4・12・21 番）。置き場所は `recruit-shorts/sales-to-jimu/voicevox/`（`.gitignore` 済み）。公式の downloader と同じ配置にしているが、downloader 自体は動かしていない
+- VOICEVOX の声は、投稿の概要欄に「VOICEVOX:キャラ名」の表記が必要。`build` の最後に表記の文が出る。使ってよい声は `factory.py` の `VOICEVOX_CREDIT` に載せたものだけ（青山龍星・もち子さん・Voidoll・No.7・ぞん子・ユーレイちゃんは、企業が関わる利用や商用利用に事前確認が要るので載せていない）
 - 使い方・台本の書き方・声の選び方は `factory/README.md`
 
 ## 7. 営業→事務の動画（A〜D）
