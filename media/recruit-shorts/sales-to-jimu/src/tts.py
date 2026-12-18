@@ -147,8 +147,8 @@ def _voicevox(text, speed):
     d = os.environ["VOICEVOX_DIR"]
     style = int(os.environ.get("VOICEVOX_STYLE_ID", "11"))  # 11 = 玄野武宏 ノーマル (13 青山龍星 needs a prior check for company use)
     if _vv is None:
-        ort = Onnxruntime.load_once(filename=os.path.join(d, "onnxruntime", "lib",
-                                                           Onnxruntime.LIB_VERSIONED_FILENAME))
+        lib = getattr(Onnxruntime, "LIB_RECOMMENDED_VERSIONED_FILENAME", None) or Onnxruntime.LIB_VERSIONED_FILENAME
+        ort = Onnxruntime.load_once(filename=os.path.join(d, "onnxruntime", "lib", lib))
         syn = Synthesizer(ort, OpenJtalk(os.path.join(d, "dict", "open_jtalk_dic_utf_8-1.11")))
         for f in sorted(os.listdir(os.path.join(d, "models", "vvms"))):
             if f.endswith(".vvm"):

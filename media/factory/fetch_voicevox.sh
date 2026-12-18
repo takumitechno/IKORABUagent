@@ -56,5 +56,5 @@ for n in $VVMS; do
   mv "$tmp/$n.vvm" "$dest/models/vvms/$n.vvm"
 done
 
-python3 -c "from voicevox_core.blocking import Onnxruntime; print('voicevox_core ok, onnxruntime file', Onnxruntime.LIB_VERSIONED_FILENAME)"
+python3 -c "from voicevox_core.blocking import Onnxruntime; print('voicevox_core ok, onnxruntime file', Onnxruntime.LIB_RECOMMENDED_VERSIONED_FILENAME)"
 echo "voicevox ready in $dest (models: $(ls "$dest/models/vvms" | tr '\n' ' '))"

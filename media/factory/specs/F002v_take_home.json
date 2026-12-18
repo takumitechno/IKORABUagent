@@ -4,7 +4,7 @@
  "voice": {
   "engine": "voicevox",
   "voice": 14,
-  "speed": 1.25
+  "speed": 1.4
  },
  "bgm": "bright",
  "scenes": [

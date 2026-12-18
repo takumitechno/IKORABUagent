@@ -61,8 +61,12 @@ Kokoro の速さ 1.35 で、5シーン・12行の台本がおよそ25秒にな�
 
 ### VOICEVOX を使うとき
 
-- 台本では `"voice": {"engine": "voicevox", "voice": 11, "speed": 1.25}` のように、`voice` にスタイルIDを書きます（見本：`specs/F001v_high_income.json` 男性、`specs/F002v_take_home.json` 女性）
+- 台本では `"voice": {"engine": "voicevox", "voice": 11, "speed": 1.4}` のように、`voice` にスタイルIDを書きます（見本：`specs/F001v_high_income.json` 男性、`specs/F002v_take_home.json` 女性）
 - 使える声は `src/factory.py` の `VOICEVOX_CREDIT` に載せたものだけです（玄野武宏 11、剣崎雌雄 21、冥鳴ひまり 14、雀松朱司 52、麒ヶ島宗麟 53、東北ずん子 107、東北きりたん 108、東北イタコ 109）。どれも「VOICEVOX:キャラ名」の表記だけで商用利用できる声です
+- 速さは 1.4 にしています（Kokoro 1.35 とほぼ同じ長さ）。1.25 では F001 が29.1秒と長めでした。1.4 にしても `hear` の点は下がりませんでした
+- 2026-12-18 の測定（`hear` の平均／最低、長さ）：F001 Kokoro 0.88／0.64・25.4秒、VOICEVOX 玄野武宏 0.83／0.56・26.8秒。F002 Kokoro 0.81／0.65・13.7秒、VOICEVOX 冥鳴ひまり 0.93／0.82・14.0秒。F001 の低い行は「月収→熱州」「歩合→愛」「求人→旧人」など音声認識の聞き違いで、VOICEVOX の読み（ゲッシュウ、ブアイ）は正しいことを確認済み
+- 候補の声を F001 の最初の5行で比べた結果（平均）：玄野武宏 0.87、東北イタコ 0.82、剣崎雌雄・雀松朱司・冥鳴ひまり 0.80、東北ずん子 0.79、麒ヶ島宗麟 0.78。女性は差が小さいので、テンポの良さで冥鳴ひまりにした。聞こえ方は人が確かめる
+- CPU では1行あたり約4秒かかります（12行で約1分）
 - 青山龍星（13）は企業が関わる利用に事前確認が必要なので使いません。もち子さん・Voidoll・No.7・ぞん子・ユーレイちゃんも同じ理由で外しています
 - **投稿の概要欄に表記を必ず入れます。** `build` の最後に「credit for the post description: VOICEVOX:玄野武宏」のように出るので、その文をそのまま貼ります。規約の全文は `../recruit-shorts/sales-to-jimu/voicevox/models/README.txt` と `TERMS.txt`
 - 別の声を足すときは、`models/README.txt` の対応表で VVM の番号を調べ、`VVMS="1 4 12 21 <番号>" bash fetch_voicevox.sh` で取得し、規約を読んでから `VOICEVOX_CREDIT` に足します
