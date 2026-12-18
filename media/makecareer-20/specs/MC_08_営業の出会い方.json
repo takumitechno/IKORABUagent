@@ -17,7 +17,7 @@
    "headline": "営業って、\n{全部飛び込み？}",
    "bg": "b_street",
    "fx": "left",
-   "stamp": "全部 飛び込み？",
+   "stamp": "全部？",
    "prop": {
     "kind": "icon",
     "icon": "bag",
@@ -26,8 +26,7 @@
    "lines": [
     "営業って、全部飛び込み？"
    ],
-   "mark": "",
-   "stamp_dx": 190
+   "mark": ""
   },
   {
    "type": "flow",

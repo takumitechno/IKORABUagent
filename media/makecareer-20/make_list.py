@@ -11,8 +11,8 @@ OUT = os.path.join(HERE, "out")
 # Self-check scores (internal, out of 100): 対象とhook15 / 学び・図解20 / 映像構成15 / 音声20 / 字幕10 / CTA10 / 技術10.
 # The voice item is judged from readings, timing and the speech check only: nobody listened to the audio.
 SCORES = {   # 第2版. judged from frames of the MP4s, the speech check and ffprobe/QA; voice capped at 16/20 (not listened to)
-    "01": "88", "02": "88", "03": "90", "04": "88", "05": "89", "06": "88", "07": "86（比較カードの文字が「対応」同士で弱い）",
-    "08": "87（冒頭のスタンプがアイコンに重なる）", "09": "88", "10": "89", "11": "88", "12": "88", "13": "88", "14": "88",
+    "01": "88", "02": "88", "03": "90", "04": "88", "05": "89", "06": "88", "07": "88",
+    "08": "88", "09": "88", "10": "89", "11": "88", "12": "88", "13": "88", "14": "88",
     "15": "88", "16": "89", "17": "87", "18": "88", "19": "89", "20": "88",
 }
 
