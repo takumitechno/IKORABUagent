@@ -1,0 +1,131 @@
+{
+ "id": "F999_example (ファイル名と同じ。英数字と_)",
+ "topic": "冒頭のラベル（例：未経験転職｜○○の見方）",
+ "voice": {
+  "engine": "kokoro（無料）| fish（Fish Audio、有料クレジット）| none（文字だけ）",
+  "voice": "jm_kumo（男性）| jf_alpha（女性）",
+  "speed": 1.35
+ },
+ "bgm": "drive | bright | calm | tense",
+ "scenes": [
+  {
+   "type": "hook",
+   "headline": "上部の見出し（{ }は黄色）",
+   "big": "中央の大きな数字など（任意）",
+   "sub": "2行目で出す問いかけ（任意）",
+   "bg": "背景のキー（python3 factory.py types）",
+   "lines": [
+    "ナレーション1行目（字幕にもなる）",
+    {
+     "text": "字幕の文",
+     "say": "読み方を変えたいとき"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "telop": "上部の見出し",
+   "left": {
+    "head": "今",
+    "label": "手取り",
+    "value": "20万",
+    "color": "grey"
+   },
+   "right": {
+    "head": "求人",
+    "label": "月給",
+    "value": "25万",
+    "at": "（任意）出すタイミング：行の番号。0.5 なら1行目の途中"
+   },
+   "vs": "≠（任意）",
+   "stamp": "スタンプ（任意、最後の行で出る）",
+   "tag": "例",
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "breakdown",
+   "telop": "...",
+   "parts": [
+    {
+     "label": "基本給",
+     "value": 40,
+     "color": "teal",
+     "note": "2行まで\nのメモ"
+    }
+   ],
+   "caption": "最後に出す一言",
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "checklist",
+   "telop": "...",
+   "items": [
+    "{強調}の項目（行の順にチェック）"
+   ],
+   "badge": "最後のバッジ（任意）",
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "steps",
+   "telop": "...",
+   "items": [
+    "手順1",
+    "手順2"
+   ],
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "cards",
+   "telop": "...",
+   "top": {
+    "label": "年収例",
+    "value": "500万円"
+   },
+   "cards": [
+    {
+     "title": "賞与",
+     "sub": "いくら？"
+    }
+   ],
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "quote",
+   "telop": "...",
+   "head": "面接で",
+   "quote": [
+    "「吹き出しの",
+    "{強調}文」"
+   ],
+   "stamp": "（任意）",
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "big",
+   "text": "締めの一言\n{強調}",
+   "lines": [
+    "..."
+   ]
+  },
+  {
+   "type": "cta",
+   "kind": "save | link",
+   "telop": "上部の文（例：求人を見る前に{保存}）",
+   "lines": [
+    "..."
+   ]
+  }
+ ]
+}

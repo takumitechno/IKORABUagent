@@ -379,7 +379,7 @@ def build_audio(tm, sfx_events):
     else:
         a, voice = {"at": 0.0}, np.zeros(1)
     narrated = len(voice) > 1
-    st = STYLES[tm.name]
+    st = STYLES.get(tm.name) or tm.data["bgm"]    # the factory stores its groove in the timing file
     music, sfx = au.Bus(tm.total), au.Bus(tm.total)
     nr.groove(music, 0.0, tm.total, st["bpm"], st["chords"], drums=True, keys=st["keys"], vel=MUSIC_VEL, octave=12,
               hats=True, kick_pattern=(0, 2))

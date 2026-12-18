@@ -1,0 +1,73 @@
+# 動画工場（factory）：台本の JSON 1つ → 縦型ショート1本
+
+量産用の仕組みです。1本につき `specs/<id>.json` を1つ書くと、ナレーションの音声合成・字幕・図解・効果音・BGM・書き出し・検査までを自動で行います。
+見た目と音は NEXT01〜05（`../next-shorts/`）と同じです（画面いっぱいの写真、上の見出し、中央の図、下の全文字幕、強めの効果音、軽いドラムのBGM）。
+
+**費用はかかりません。** 音声合成は無料の Kokoro、効果音・BGMはプログラムで生成、背景は既存の画像（`../IMAGES.md`）、書き出しはこのマシンの ffmpeg です。
+
+## 使い方
+
+```
+cd media/factory
+bash setup.sh                                  # 新しい環境で最初に1回（フォント・Python部品・音声・音声認識モデル）
+cd src
+python3 factory.py build ../specs/F001_high_income.json         # 1本
+python3 factory.py build ../specs/*.json                        # まとめて（_template.json は除いて指定）
+python3 factory.py preview ../specs/F001_high_income.json 0.5 3 6   # 指定した秒のコマを一覧に（build の後）
+python3 factory.py qa F001_high_income         # 書き出しの検査だけやり直す
+python3 factory.py hear F001_high_income       # 合成音声を音声認識にかけ、台本と比べる
+python3 factory.py types                       # シーンの型・背景・BGM の一覧
+```
+
+`build` で `out/<id>.mp4` と `out/<id>.srt`（字幕）ができ、続けて2つの検査が自動で走ります。
+
+- **書き出しの検査（qa）**：解像度、長さ、音量、最大音量、黒い画面、1.2秒以上の無音、1秒以上の静止、3行になる字幕
+- **読み上げの検査（hear）**：合成音声を音声認識にかけ、行ごとに台本との一致度を出す。音声認識は漢字を聞き違える（求人→旧人 など）ので、低い行は「確認する」目印
+
+## 台本（spec）の書き方
+
+`specs/_template.json` に全項目の説明があります。最低限はこれだけです。
+
+```json
+{
+ "id": "F003_example",
+ "topic": "未経験転職｜○○の見方",
+ "voice": {"engine": "kokoro", "voice": "jm_kumo", "speed": 1.35},
+ "bgm": "drive",
+ "scenes": [
+  {"type": "hook", "headline": "見出し\n{強調}", "big": "{大きな数字}", "lines": ["ナレーション1行目"]},
+  {"type": "checklist", "telop": "確認する{3つ}", "items": ["{項目}1", "{項目}2", "{項目}3"], "lines": ["1つ目", "2つ目", "3つ目"]},
+  {"type": "cta", "kind": "save", "telop": "見返せるよう{保存}", "lines": ["保存して見返そう。"]}
+ ]
+}
+```
+
+- `lines` はナレーションの文で、そのまま全文字幕になります。読み方を変えたいときは `{"text": "字幕", "say": "よみかた"}`
+- 図の要素は、その行が読まれ始めた瞬間に出ます（`at` で行の番号を指定。`0.5` なら1行目の途中）
+- シーンの型：`hook`（冒頭）、`compare`（2つを比べる）、`breakdown`（内訳の帯グラフ）、`checklist`、`steps`（手順）、`cards`（条件カード）、`quote`（吹き出し）、`big`（締めの一言）、`cta`（`save`＝保存／`link`＝プロフィールのリンク）
+- `bg`：背景の写真（`types` で一覧）。行ごとに切り替えるなら `[["p3_phone", 0], ["p5_home", 2]]`
+- 金額などの図には `tag`（「例」「説明用の例」）を付けられます。収入や転職成功を保証する表現は書かない（`docs/HQ_DECISIONS.md` 37行目）
+
+## 声の選び方
+
+| engine | 費用 | 品質 | 準備 |
+|---|---|---|---|
+| `kokoro` | 無料（Apache-2.0） | 聞き取れるが、Fish Audio の声よりは機械的 | `setup.sh` で入る。男性 `jm_kumo`、女性 `jf_alpha` |
+| `voicevox` | 無料（キャラクターごとの規約で、概要欄などに「VOICEVOX:キャラ名」の表記が必要なものが多い） | 日本語の読みが正確で自然 | 配布が GitHub のみ。環境「IKORABUagent」で始めたセッションで導入する（この環境では GitHub がブロックされていた） |
+| `fish` | Fish Audio のクレジットを消費 | これまでの Jin の声 | `api.fish.audio` の鍵は環境に保存済み（新しい環境「IKORABUagent」では保存し直しが必要）。声のIDを `voice` に指定 |
+| `none` | 無料 | 音声なし（文字・効果音・BGMだけ） | なし |
+
+Kokoro の速さ 1.35 で、5シーン・12行の台本がおよそ25秒になります。
+
+## 量産の流れ
+
+1. テーマを並べる（例：「求人の見方」10本）
+2. Claude に `specs/_template.json` の形で台本を書いてもらう（1本＝1ファイル）
+3. `python3 factory.py build ../specs/F0*.json` でまとめて書き出す（1本あたり約1〜2分）
+4. `qa` と `hear` の結果、コマの一覧（`preview`）で確認し、気になる行だけ台本を直して再度 `build`
+
+## 限界
+
+- 図の型は上の9種類です。新しい見せ方が必要なときは `src/factory.py` の `LAYOUTS` に型を足します
+- 背景は既存の画像の使い回しです。新しい人物や場面が必要なら、Figma AI などで作って `../IMAGES.md` に追加し、`../career-edu-3/src/edu3.py` の `IMG` と `FACE` に登録します
+- 音はこちらで聴けないため、聞こえ方の最終確認は人がしてください（`hear` は読み間違いの目安です）

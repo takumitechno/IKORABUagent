@@ -184,6 +184,13 @@ MakeCareer の道具（`mc.py`、`fit_audio.py`、`preview.py`、`check.py`）�
 - 各動画のスクリプトでは `import nx` を `import mc` より先に書く（`nx` が道具の場所を登録する）
 - 納品物の一覧と投稿用テキストは `next-shorts/DELIVERY.md`
 
+### 量産用の動画工場（`factory/`）
+
+- 1本＝`factory/specs/<id>.json`（台本の行と、シーンごとの図の型）。`python3 factory.py build ../specs/<id>.json` で音声合成から書き出し・検査まで自動
+- ナレーションは行ごとに音声合成（無料の Kokoro が既定）するので、時刻合わせ（fit）は要らない
+- 新しい環境では最初に `bash factory/setup.sh`（フォント・Python部品・Kokoro・音声認識モデル）
+- 使い方・台本の書き方・声の選び方は `factory/README.md`
+
 ## 7. 営業→事務の動画（A〜D）
 
 `recruit-shorts/sales-to-jimu/` は仕組みが少し違う。
